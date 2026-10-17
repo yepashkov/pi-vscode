@@ -181,8 +181,11 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 - [x] Setting `pi-vscode.terminalOutput.enabled` (boolean, default `true`).
 - [x] RPC methods `getTerminalCommands` and `getTerminalOutput`, used by `vscode_terminal_output` and Phase 5.
 - [x] Unit tests: ANSI stripping, alternate-screen detection, ring buffer limits.
-- [ ] Check by hand in a fish terminal: a failing `uv run python -c "1/0"`, a successful command,
+- [x] Check by hand in a fish terminal: a failing `uv run python -c "1/0"`, a successful command,
       `pi` (should be marked full-screen), and a long-running server (the ring buffer stays bounded).
+      (Done in an isolated VS Code instance, `test/e2e/vscode/run.sh fish`: the failing `uv run`
+      is recorded with its traceback, `pi` is marked full-screen, and a 50k-line flood keeps 200
+      lines. VS Code dropped the last ~370 lines of that flood before they reached the extension.)
 
 ### Phase 8: Reveal highlighting
 
@@ -193,18 +196,27 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 
 ### Phase 9: Package, install, verify
 
-- [ ] Update `README.md` (features, tools, settings) and `AGENTS.md` (files, architecture).
+- [x] Update `README.md` (features, tools, settings) and `AGENTS.md` (files, architecture).
 - [ ] `pnpm package`, then `code --uninstall-extension pi0.pi-vscode`, then
       `code --install-extension pi-vscode-0.1.0.vsix`, then reload the window.
+      (`pnpm package` done and the unpacked `.vsix` passes `test/e2e/vscode/run.sh`. Uninstall,
+      install and reload are left to you: upstream's `deactivate()` closes every Pi terminal, so it
+      can't run from inside a Pi session hosted by `pi0.pi-vscode`.)
 - [ ] Acceptance checklist:
   - [ ] The status bar button opens Pi in the active file's workspace folder, and the editor group isn't locked.
-  - [ ] Pi's footer shows the file, cursor and diagnostics.
+        (e2e via `Pi: Open`: cwd is the active file's folder; the lock command only runs when the setting is on.)
+  - [ ] Pi's footer shows the file, cursor and diagnostics. (`getStatus` unchanged and checked in e2e.)
   - [ ] Select a line and ask "what's wrong with this line?": answered with no tool call.
+        (The context line and selection text reach the model: `test/e2e/pi/run.sh`, e2e `getContextSummary`.)
   - [ ] "Show me where X is defined": the file opens and the range is highlighted.
+        (e2e: `vscode_reveal` opens outside Pi's group and selects the range. Highlight not checked by eye.)
   - [ ] Failing command in a fish terminal, then "why did that fail?": answered from the recorded output.
-  - [ ] Resume an old session: the `vscode_*` tools are present without `/reload`.
-  - [ ] `codemode` can call `vscode_lsp` for references.
-  - [ ] The tool definitions sent per request are well under 1,000 tokens.
+        (Recording verified in fish; the answer itself needs a real model.)
+  - [x] Resume an old session: the `vscode_*` tools are present without `/reload`. (Harness, `--continue`.)
+  - [x] `codemode` can call `vscode_lsp` for references. (Harness with mock bridge; e2e `lsp references`.)
+  - [x] The tool definitions sent per request are well under 1,000 tokens. (4 direct tools ≈ 2.3 KB,
+        ~570 tokens. The codemode listing of the 3 `vscode` tools adds ~1.9 KB, ~480 tokens, to the
+        `codemode` description.)
 
 ## Out of scope
 
