@@ -9,7 +9,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/pithings/pi-vscode"
+    "url": "https://github.com/yepashkov/pi-vscode"
   },
   "publisher": "ypashkov",
   "type": "module",

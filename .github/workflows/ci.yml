@@ -10,6 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v6
 
@@ -26,9 +28,24 @@ jobs:
 
       - run: pnpm typecheck
 
+      - run: pnpm exec vitest run
+
       - run: pnpm package
 
       - uses: actions/upload-artifact@v4
         with:
           name: pi-vscode
           path: "*.vsix"
+
+      # On a v* tag, attach the .vsix to a GitHub Release. The tag must match package.json.
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(node -p 'require("./package.json").version')"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" *.vsix --title "$GITHUB_REF_NAME" --generate-notes

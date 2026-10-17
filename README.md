@@ -21,14 +21,38 @@ has no configuration UI, package manager, upgrade command or Chat panel.
 
 ## Install
 
+Uninstall the upstream extension first. It uses the same command ids:
+`code --uninstall-extension pi0.pi-vscode`.
+
+From the latest GitHub Release (any OS, needs the `gh` CLI logged in to this private repo):
+
 ```bash
-pnpm install
-pnpm package                               # builds pi-vscode-0.1.0.vsix
-code --uninstall-extension pi0.pi-vscode   # the upstream extension uses the same command ids
-code --install-extension pi-vscode-0.1.0.vsix
+gh release download -R yepashkov/pi-vscode -p '*.vsix' --clobber
+code --install-extension pi-vscode-*.vsix --force
 ```
 
-Then reload the VS Code window.
+From source (needs Node and pnpm):
+
+```bash
+pnpm install
+pnpm package                                # builds pi-vscode-<version>.vsix
+code --install-extension pi-vscode-*.vsix --force
+```
+
+Then reload the VS Code window. On macOS, if `code` isn't found, run "Shell Command: Install 'code'
+command in PATH" from the Command Palette. The shortcut there is `Ctrl+Option+3`.
+
+## Releasing
+
+Bump `version` in `package.json`, commit, then tag and push:
+
+```bash
+git tag v0.1.1 && git push origin main v0.1.1
+```
+
+CI builds the `.vsix` and attaches it to a GitHub Release. The tag must match `package.json`.
+
+To pull in upstream changes: `git fetch upstream && git merge upstream/main`.
 
 ## Commands
 
