@@ -4,6 +4,10 @@
 
 > **Fork in progress.** This is a personal fork. The work is defined in [PLAN.md](PLAN.md): follow its
 > phases in order and tick the checkboxes as you go. Upstream is the `upstream` git remote.
+>
+> Identity: publisher `ypashkov`, display name `Pi (ypashkov)`, version `0.1.0`. Command, setting and env
+> var names stay `pi-vscode.*` / `PI_VSCODE_*`. Distributed only as a local `.vsix` (`pnpm package`); no
+> Marketplace publishing (CI only builds).
 
 ## Architecture
 

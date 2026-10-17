@@ -1,18 +1,17 @@
 {
   "name": "pi-vscode",
-  "displayName": "Pi Coding Agent",
-  "version": "0.0.9",
-  "description": "VS Code extension for pi coding agent",
+  "displayName": "Pi (ypashkov)",
+  "version": "0.1.0",
+  "description": "Personal fork of pi-vscode: opens Pi in a VS Code terminal and connects it to the editor",
   "categories": [
-    "AI",
-    "Chat"
+    "AI"
   ],
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/pi0/pi-vscode"
+    "url": "https://github.com/pithings/pi-vscode"
   },
-  "publisher": "pi0",
+  "publisher": "ypashkov",
   "type": "module",
   "main": "./dist/extension.cjs",
   "scripts": {
@@ -20,7 +19,6 @@
     "dev": "rolldown -c rolldown.config.ts -w",
     "package": "pnpm build && pnpx @vscode/vsce package --no-dependencies",
     "install-local": "pnpm package && code --install-extension *.vsix",
-    "release": "node scripts/release.ts",
     "fmt": "oxlint . --fix && oxfmt .",
     "lint": "oxlint . && oxfmt --check .",
     "typecheck": "tsgo --noEmit --skipLibCheck",

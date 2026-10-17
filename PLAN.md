@@ -13,15 +13,15 @@ The fork does two things:
 Everything else goes: Pi configuration, package management, upgrades and the Chat panel. Pi is configured
 through `~/.pi/agent/*.json` and updated by Pi itself.
 
-| Area | Today (upstream) | After this plan |
-|---|---|---|
-| Tools declared to the model | 25 (~3,200 tokens per request) | 4 direct + 3 codemode-only |
-| "What's wrong with this line?" | 2 tool calls | 0 tool calls (automatic context) |
-| Tool output | raw VS Code JSON, duplicated paths and URIs | compact text, workspace-relative paths, grouped by file |
-| Diagnostics default | whole workspace, all severities | active file, errors and warnings |
-| Resuming a session in VS Code | needs `/reload` before the tools reappear | tools come back automatically |
-| Terminal errors | not visible | last commands and output from VS Code shell terminals |
-| "Show me" | `vscode_open_file`, one range | `vscode_reveal`, several highlighted ranges |
+| Area                           | Today (upstream)                            | After this plan                                         |
+| ------------------------------ | ------------------------------------------- | ------------------------------------------------------- |
+| Tools declared to the model    | 25 (~3,200 tokens per request)              | 4 direct + 3 codemode-only                              |
+| "What's wrong with this line?" | 2 tool calls                                | 0 tool calls (automatic context)                        |
+| Tool output                    | raw VS Code JSON, duplicated paths and URIs | compact text, workspace-relative paths, grouped by file |
+| Diagnostics default            | whole workspace, all severities             | active file, errors and warnings                        |
+| Resuming a session in VS Code  | needs `/reload` before the tools reappear   | tools come back automatically                           |
+| Terminal errors                | not visible                                 | last commands and output from VS Code shell terminals   |
+| "Show me"                      | `vscode_open_file`, one range               | `vscode_reveal`, several highlighted ranges             |
 
 ## Background and evidence
 
@@ -68,21 +68,21 @@ Each phase ends with `pnpm fmt && pnpm typecheck && pnpm build` and a commit.
 
 ### Phase 0: Baseline and identity
 
-- [ ] Change `package.json`: `publisher`, `displayName`, `version`, `repository` (or remove it), `description`.
-  Remove `categories: ["Chat"]`.
-- [ ] Add a short note to the top of `README.md` saying this is a personal fork, with a link to upstream.
-- [ ] Make sure `pnpm package` produces a `.vsix`, and add `*.vsix` to `.gitignore`.
-- [ ] Update `AGENTS.md` whenever the structure changes, as it requires.
+- [x] Change `package.json`: `publisher`, `displayName`, `version`, `repository` (or remove it), `description`.
+      Remove `categories: ["Chat"]`.
+- [x] Add a short note to the top of `README.md` saying this is a personal fork, with a link to upstream.
+- [x] Make sure `pnpm package` produces a `.vsix`, and add `*.vsix` to `.gitignore`.
+- [x] Update `AGENTS.md` whenever the structure changes, as it requires.
 
 ### Phase 1: Remove what isn't needed
 
 - [ ] Delete `src/chat.ts`. Remove the `chatParticipants` contribution and its wiring in `src/extension.ts`.
 - [ ] Delete `src/packages.ts`. Remove the Packages webview, the activity bar container and its view.
 - [ ] Delete `src/upgrade.ts` and the `Pi: Upgrade Pi and Packages` command. Keep the install hint in
-  `src/pi.ts` for when Pi is missing, but use the current package name `@earendil-works/pi-coding-agent`
-  and the official install instructions.
+      `src/pi.ts` for when Pi is missing, but use the current package name `@earendil-works/pi-coding-agent`
+      and the official install instructions.
 - [ ] Remove the `Pi: Open with File` and `Pi: Send Selection` commands and their menu entries
-  (`editor/title`, `explorer/context`), plus `buildOpenWithFileContext`.
+      (`editor/title`, `explorer/context`), plus `buildOpenWithFileContext`.
 - [ ] Decide about `Pi: Open in New Window`: keep it if it's cheap.
 - [ ] Remove the `test/resolve.test.ts` cases for deleted code, if any.
 - [ ] Check: the extension activates, the status bar button opens Pi, and nothing references the deleted modules.
@@ -90,23 +90,23 @@ Each phase ends with `pnpm fmt && pnpm typecheck && pnpm build` and a commit.
 ### Phase 2: Launch behavior
 
 - [ ] Start Pi in the **active file's workspace folder**. Fall back to the first folder, then to no cwd.
-  The idea comes from `0xff26b9a8`.
+      The idea comes from `0xff26b9a8`.
 - [ ] New setting `pi-vscode.lockEditorGroup` (boolean, default `false`). Lock the editor group only
-  when it's `true`.
+      when it's `true`.
 - [ ] Keep session restore (`src/sessions.ts`) as it is.
 - [ ] Rewrite `BRIDGE_BOOTSTRAP_LINES` (`src/constants.ts`) for the new tool set. Keep it short: what
-  the automatic context line means, when to use each direct tool, and that LSP operations are
-  available through `codemode` under the `vscode` namespace.
+      the automatic context line means, when to use each direct tool, and that LSP operations are
+      available through `codemode` under the `vscode` namespace.
 
 ### Phase 3: Compact output (VS Code side, `src/bridge/serialize.ts` and `handlers.ts`)
 
 - [ ] Paths relative to the workspace folder that contains them, written as `folder/rel/path` when there are
-  several workspace folders. Absolute paths only for files outside the workspace.
+      several workspace folders. Absolute paths only for files outside the workspace.
 - [ ] No `fileUri` and no raw `code.target` objects. Severity as a word (`error`, `warning`, `info`, `hint`).
 - [ ] Group results by file. Each item is one line: `L12:5 error message (source code)`.
-  Use 1-based lines and columns in all output.
+      Use 1-based lines and columns in all output.
 - [ ] Default limits: diagnostics 100, references 75, workspace symbols 200, hover text 4 KB.
-  Report when results are cut off ("+N more").
+      Report when results are cut off ("+N more").
 - [ ] Return plain text from the bridge tools. Keep JSON in `details` for rendering.
 - [ ] Unit tests (vitest) for the serializers: path relativization, grouping, truncation messages.
 
@@ -114,26 +114,26 @@ Each phase ends with `pnpm fmt && pnpm typecheck && pnpm build` and a commit.
 
 Direct tools, declared to the model:
 
-| Tool | Purpose | Replaces |
-|---|---|---|
-| `vscode_context` | Workspace folders, open editors (dirty flag), active file, selection or cursor with its age, diagnostic counts per open file | editor_state, selection, latest_selection, open_editors, workspace_folders, check_document_dirty |
-| `vscode_diagnostics` | `{ file?, scope?: "active" \| "open" \| "workspace", severity?: "error" \| "warning" \| "all" }`, default active file with errors and warnings | get_diagnostics |
-| `vscode_reveal` | `{ file, ranges: [{ start, end, label? }] }` opens the file, selects the first range, highlights all of them, clears the previous highlight | open_file |
-| `vscode_terminal_output` | Recent shell commands, and the output of one, by default the last failed one (Phase 7) | new |
+| Tool                     | Purpose                                                                                                                                        | Replaces                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `vscode_context`         | Workspace folders, open editors (dirty flag), active file, selection or cursor with its age, diagnostic counts per open file                   | editor_state, selection, latest_selection, open_editors, workspace_folders, check_document_dirty |
+| `vscode_diagnostics`     | `{ file?, scope?: "active" \| "open" \| "workspace", severity?: "error" \| "warning" \| "all" }`, default active file with errors and warnings | get_diagnostics                                                                                  |
+| `vscode_reveal`          | `{ file, ranges: [{ start, end, label? }] }` opens the file, selects the first range, highlights all of them, clears the previous highlight    | open_file                                                                                        |
+| `vscode_terminal_output` | Recent shell commands, and the output of one, by default the last failed one (Phase 7)                                                         | new                                                                                              |
 
 Codemode-only tools (`exposure: "codemode"`, `namespace: { name: "vscode", ... }`):
 
-| Tool | Purpose | Replaces |
-|---|---|---|
-| `vscode_lsp` | `{ op: "definition" \| "type_definition" \| "implementation" \| "declaration" \| "references" \| "hover" \| "document_symbols" \| "workspace_symbols", file?, line?, character?, query? }` | 8 tools |
-| `vscode_code_actions` | `{ action: "list" \| "apply", file, range?, id? }` | get_code_actions, execute_code_action |
-| `vscode_format` | `{ file, range? }` | format_document, format_range |
+| Tool                  | Purpose                                                                                                                                                                                    | Replaces                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `vscode_lsp`          | `{ op: "definition" \| "type_definition" \| "implementation" \| "declaration" \| "references" \| "hover" \| "document_symbols" \| "workspace_symbols", file?, line?, character?, query? }` | 8 tools                               |
+| `vscode_code_actions` | `{ action: "list" \| "apply", file, range?, id? }`                                                                                                                                         | get_code_actions, execute_code_action |
+| `vscode_format`       | `{ file, range? }`                                                                                                                                                                         | format_document, format_range         |
 
 Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_notifications`,
 `show_notification`. Pi's own `edit`/`write` handle edits.
 
 - [ ] Add `annotations` (`readOnlyHint`, `destructiveHint`) to every tool. Code actions with `apply`
-  and format are not read-only.
+      and format are not read-only.
 - [ ] Keep the `getStatus` and `reportTerminalSession` RPC methods (footer and session restore).
 - [ ] Remove handler code that no tool uses any more.
 - [ ] Check: `codemode` can call `tools.vscode_lsp(...)`. `tool_search` doesn't need to find it.
@@ -141,7 +141,7 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 ### Phase 5: Automatic context
 
 - [ ] In the bridge, `pi.on("before_agent_start")`. When `messageType === "user"`, fetch a context summary
-  through a new `getContextSummary` RPC call and return it as a hidden message:
+      through a new `getContextSummary` RPC call and return it as a hidden message:
   ```
   [VS Code] active: forte-coding-drill/agent.py · selection L11 (1 line, 12s ago) · 2 errors, 0 warnings
   ```
@@ -154,35 +154,35 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 ### Phase 6: Resume fix
 
 - [ ] In the bridge's `session_start` handler, for all reasons, add the direct tool names to the active
-  set: `pi.setActiveTools([...new Set([...pi.getActiveTools(), ...DIRECT_TOOLS])])`.
+      set: `pi.setActiveTools([...new Set([...pi.getActiveTools(), ...DIRECT_TOOLS])])`.
 - [ ] Check by hand: start a session in a plain terminal and send one message, then resume it from the
-  fork's Pi tab (`/resume`). The direct tools should be available without `/reload`. Also check
-  `--continue` and a window reload with session restore.
+      fork's Pi tab (`/resume`). The direct tools should be available without `/reload`. Also check
+      `--continue` and a window reload with session restore.
 - [ ] If the restore happens after `session_start` for some reason, fall back to activating the tools in
-  `before_agent_start`.
+      `before_agent_start`.
 
 ### Phase 7: Terminal output (VS Code side, new `src/bridge/terminal-output.ts`)
 
 - [ ] Subscribe to `window.onDidStartTerminalShellExecution`. Call `execution.read()` immediately and
-  record: terminal name, command line, cwd, start time, output, and the exit code from the end event.
+      record: terminal name, command line, cwd, start time, output, and the exit code from the end event.
 - [ ] Skip terminals the extension created (Pi tabs). They have no shell integration anyway.
 - [ ] Strip ANSI escape sequences. Keep the last 200 lines per command, and keep 20 commands per terminal
-  in a ring buffer. In memory only, never on disk.
+      in a ring buffer. In memory only, never on disk.
 - [ ] Detect full-screen programs: when the output contains an alternate-screen switch
-  (`\x1b[?1049h`, `\x1b[?1047h`, `\x1b[?47h`), stop recording that command and mark it
-  `fullscreen: output not recorded`. This covers `pi`, `vim`, `htop` and `less`.
+      (`\x1b[?1049h`, `\x1b[?1047h`, `\x1b[?47h`), stop recording that command and mark it
+      `fullscreen: output not recorded`. This covers `pi`, `vim`, `htop` and `less`.
 - [ ] Setting `pi-vscode.terminalOutput.ignoreCommands` (string array, default `[]`), matched against
-  the first word of the command.
+      the first word of the command.
 - [ ] Setting `pi-vscode.terminalOutput.enabled` (boolean, default `true`).
 - [ ] RPC methods `getTerminalCommands` and `getTerminalOutput`, used by `vscode_terminal_output` and Phase 5.
 - [ ] Unit tests: ANSI stripping, alternate-screen detection, ring buffer limits.
 - [ ] Check by hand in a fish terminal: a failing `uv run python -c "1/0"`, a successful command,
-  `pi` (should be marked full-screen), and a long-running server (the ring buffer stays bounded).
+      `pi` (should be marked full-screen), and a long-running server (the ring buffer stays bounded).
 
 ### Phase 8: Reveal highlighting
 
 - [ ] One `TextEditorDecorationType` with a theme-aware background (`editor.findMatchHighlightBackground`)
-  and an optional `after` text for `label`.
+      and an optional `after` text for `label`.
 - [ ] Clear it on the next reveal, when the document is edited, or after 60 s.
 - [ ] Scroll the first range into the middle of the view (`TextEditorRevealType.InCenterIfOutsideViewport`).
 
@@ -190,7 +190,7 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 
 - [ ] Update `README.md` (features, tools, settings) and `AGENTS.md` (files, architecture).
 - [ ] `pnpm package`, then `code --uninstall-extension pi0.pi-vscode`, then
-  `code --install-extension pi-vscode-0.1.0.vsix`, then reload the window.
+      `code --install-extension pi-vscode-0.1.0.vsix`, then reload the window.
 - [ ] Acceptance checklist:
   - [ ] The status bar button opens Pi in the active file's workspace folder, and the editor group isn't locked.
   - [ ] Pi's footer shows the file, cursor and diagnostics.

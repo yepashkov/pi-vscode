@@ -1,6 +1,7 @@
 # pi-vscode
 
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/pi0.pi-vscode?label=VS%20Code%20Marketplace&color=blue)](https://marketplace.visualstudio.com/items?itemName=pi0.pi-vscode) [![Open VSX](https://img.shields.io/open-vsx/v/pi0/pi-vscode?label=Open%20VSX&color=purple)](https://open-vsx.org/extension/pi0/pi-vscode)
+> **Personal fork** of [pithings/pi-vscode](https://github.com/pithings/pi-vscode). It is not published
+> to any marketplace. Build it locally with `pnpm package` and install the `.vsix`. See [PLAN.md](PLAN.md).
 
 Minimal VS Code extension for [pi coding agent](https://pi.dev/).
 
