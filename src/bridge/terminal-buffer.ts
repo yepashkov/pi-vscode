@@ -225,9 +225,13 @@ function age(ms: number): string {
 }
 
 export function commandStatus(record: CommandRecord): string {
-  if (record.output.fullscreen && record.endedAt === undefined) return "running, fullscreen";
-  if (record.endedAt === undefined) return "running";
-  return record.exitCode === undefined ? "exit ?" : `exit ${record.exitCode}`;
+  const status =
+    record.endedAt === undefined
+      ? "running"
+      : record.exitCode === undefined
+        ? "exit ?"
+        : `exit ${record.exitCode}`;
+  return record.output.fullscreen ? `${status}, fullscreen` : status;
 }
 
 export function formatCommandLine(
@@ -264,7 +268,7 @@ export function formatCommandOutput(
   while (end > 0 && lines[end - 1] === "") end--;
   const shown = lines.slice(Math.max(0, end - maxLines), end);
   if (shown.length === 0) return `${header}\n${status}\n(no output)`;
-  const total = record.output.totalLines;
+  const total = record.output.totalLines - (lines.length - end);
   const cut = total > shown.length ? ` (last ${shown.length} of ${total} lines)` : "";
   let fence = "```";
   while (shown.some((line) => line.includes(fence))) fence += "`";

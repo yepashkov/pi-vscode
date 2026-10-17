@@ -3,6 +3,7 @@ import {
   applyCarriageReturns,
   CommandOutput,
   commandName,
+  formatCommandLine,
   formatCommandOutput,
   stripAnsi,
   TerminalHistory,
@@ -152,6 +153,7 @@ describe("formatCommandOutput", () => {
     record.output.append(`${ESC}[?1049h`);
     history.end(record, 0, 1000);
     expect(formatCommandOutput(record, 100, 2000)).toContain("fullscreen: output not recorded");
+    expect(formatCommandLine(record, 2000)).toBe("[c1] exit 0, fullscreen · 2s ago · fish: pi");
 
     const failing = history.start({
       terminalKey: "t1",
@@ -164,6 +166,8 @@ describe("formatCommandOutput", () => {
     const text = formatCommandOutput(failing, 3, 2000);
     expect(text).toContain("Status: exit 2");
     expect(text).toContain("(last 3 of 10 lines)");
+    failing.output.append("\n\n");
+    expect(formatCommandOutput(failing, 3, 2000)).toContain("(last 3 of 10 lines)");
     expect(text).toContain("```\nl7\nl8\nl9\n```");
   });
 });

@@ -755,6 +755,22 @@ async function codeActions(
   return { text: lines.join("\n"), details: { actions: details } };
 }
 
+const COMMAND_WAIT_MS = 5000;
+
+/**
+ * Run a code action's command, but stop waiting after a few seconds: some commands (e.g. "Move to
+ * file") open a picker and only finish when the user answers.
+ */
+async function runCommandBounded(command: string, args: unknown[]): Promise<true | "pending"> {
+  const run = Promise.resolve(vscode.commands.executeCommand(command, ...args)).then(
+    () => true as const,
+  );
+  const timeout = new Promise<"pending">((resolve) =>
+    setTimeout(() => resolve("pending"), COMMAND_WAIT_MS),
+  );
+  return Promise.race([run, timeout]);
+}
+
 async function applyCodeAction(
   params: Record<string, unknown>,
   state: BridgeState,
@@ -771,27 +787,29 @@ async function applyCodeAction(
   const wasDirty = dirtySnapshot(touched.values());
 
   let editApplied = false;
-  let commandExecuted = false;
+  let commandExecuted: boolean | "pending" = false;
   if (action instanceof vscode.CodeAction) {
     if (action.disabled) throw new Error(`Code action is disabled: ${action.disabled.reason}`);
     if (action.edit) editApplied = await vscode.workspace.applyEdit(action.edit);
     if (action.command) {
-      await vscode.commands.executeCommand(
+      commandExecuted = await runCommandBounded(
         action.command.command,
-        ...(action.command.arguments ?? []),
+        action.command.arguments ?? [],
       );
-      commandExecuted = true;
     }
   } else {
-    await vscode.commands.executeCommand(action.command, ...(action.arguments ?? []));
-    commandExecuted = true;
+    commandExecuted = await runCommandBounded(action.command, action.arguments ?? []);
   }
   state.codeActions.delete(id);
 
   const saveResult = await saveIfWasClean(touched.values(), wasDirty);
   const what = [
     editApplied ? "edit applied" : undefined,
-    commandExecuted ? "command run" : undefined,
+    commandExecuted === true
+      ? "command run"
+      : commandExecuted === "pending"
+        ? "command still running; it may be waiting for input in VS Code"
+        : undefined,
   ]
     .filter(Boolean)
     .join(", ");
@@ -879,12 +897,16 @@ function getTerminalOutput(params: Record<string, unknown>, state: BridgeState):
     Math.max(readOptionalNumber(params.lines) ?? 100, 1),
     MAX_LINES_PER_COMMAND,
   );
-  const target = id ? history.get(id) : (history.latestFailed() ?? recent.at(-1));
+  const failed = history.latestFailed();
+  const latestRecorded = [...recent].reverse().find((record) => !record.output.fullscreen);
+  const target = id ? history.get(id) : (failed ?? latestRecorded ?? recent.at(-1));
   if (id && !target) {
     return { text: `No recorded command with id ${id}.\n${formatCommandList(recent)}` };
   }
   const note =
-    !id && target && !history.latestFailed() ? "No failed command; showing the latest.\n" : "";
+    !id && !failed
+      ? "No terminal's latest command failed; showing the most recent recorded output.\n"
+      : "";
   return {
     text: `${formatCommandList(recent)}\n\n${note}${target ? formatCommandOutput(target, lines) : ""}`,
     details: { commands: recent.map(commandDetails), shown: target?.id },
