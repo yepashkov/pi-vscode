@@ -3,8 +3,7 @@
 **Always keep AGENTS.md updated with project status**.
 
 > Personal fork of [pithings/pi-vscode](https://github.com/pithings/pi-vscode). The fork plan is
-> [PLAN.md](PLAN.md); all phases are implemented. Phase 9 still needs the manual checks after
-> installing the `.vsix`. Upstream is the `upstream` git remote.
+> [PLAN.md](PLAN.md); all phases are done and verified with the installed `.vsix`. Upstream is the `upstream` git remote.
 >
 > Identity: publisher `ypashkov`, display name `Pi (ypashkov)`, version `0.1.0`. Command, setting and env
 > var names stay `pi-vscode.*` / `PI_VSCODE_*`, so `pi0.pi-vscode` must be uninstalled first. Distributed
