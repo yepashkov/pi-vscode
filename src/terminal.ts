@@ -6,7 +6,6 @@ export async function createNewTerminal(options: {
   extensionUri: vscode.Uri;
   bridgeConfig?: { url: string; token: string };
   extraArgs?: string[];
-  contextLines?: string[];
   terminalId?: string;
   sessionFile?: string;
 }): Promise<vscode.Terminal | undefined> {
@@ -18,10 +17,7 @@ export async function createNewTerminal(options: {
   const extraArgs = options.sessionFile
     ? ["--session", options.sessionFile, ...(options.extraArgs ?? [])]
     : options.extraArgs;
-  const shellArgs = createPiShellArgs(options.extensionUri, {
-    extraArgs,
-    contextLines: options.contextLines,
-  });
+  const shellArgs = createPiShellArgs(options.extensionUri, { extraArgs });
 
   const baseEnv = createPiEnvironment(options.bridgeConfig);
   const env = options.terminalId
@@ -44,31 +40,6 @@ export async function createNewTerminal(options: {
 
   void vscode.commands.executeCommand("workbench.action.lockEditorGroup");
   return terminal;
-}
-
-export function buildOpenWithFileContext(): string[] {
-  const lines: string[] = [];
-  const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  if (workspaceRoot) lines.push(`The workspace root is: ${workspaceRoot}`);
-
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) return lines;
-
-  const fileName = editor.document.fileName;
-  const selection = editor.selection;
-  if (selection.isEmpty) {
-    lines.push(`The user is currently viewing this file in their editor: ${fileName}`);
-    lines.push(
-      `The cursor is at line ${selection.active.line + 1}, character ${selection.active.character + 1}.`,
-    );
-    return lines;
-  }
-
-  lines.push(`The user is currently viewing this file in their editor: ${fileName}`);
-  lines.push(
-    `The current selection spans lines ${selection.start.line + 1}-${selection.end.line + 1}. Use the VS Code bridge to inspect the exact selected text if needed.`,
-  );
-  return lines;
 }
 
 function findPiColumn(): vscode.ViewColumn | undefined {

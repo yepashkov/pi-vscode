@@ -1,15 +1,11 @@
-import { accessSync, constants, realpathSync } from "node:fs";
+import { accessSync, constants } from "node:fs";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import { BRIDGE_BOOTSTRAP_LINES, BRIDGE_EXTENSION_PATH } from "./constants.ts";
 import { resolvePiBinary } from "./_resolve.ts";
-import {
-  createPiGlobalInstallCommand,
-  createPiUpgradeCommand,
-  guessPiPackageManager,
-  PI_PACKAGE_MANAGERS,
-  type PiPackageManager,
-} from "./upgrade.ts";
+
+const PI_PACKAGE = "@earendil-works/pi-coding-agent";
+const INSTALL_DOCS_URL = "https://pi.dev";
 
 let piExistsCache: boolean | undefined;
 
@@ -35,54 +31,39 @@ export async function ensurePiBinary(): Promise<string | undefined> {
 
   if (piExistsCache) return piPath;
 
-  const managers = PI_PACKAGE_MANAGERS.filter((manager) => manager !== "yarn");
+  const installScript =
+    process.platform === "win32"
+      ? 'powershell -c "irm https://pi.dev/install.ps1 | iex"'
+      : "curl -fsSL https://pi.dev/install.sh | sh";
+  const installNpm = `npm install -g --ignore-scripts ${PI_PACKAGE}`;
+
   const action = await vscode.window.showErrorMessage(
-    "Pi binary not found. Install it globally?",
-    ...managers,
+    "Pi binary not found. Install it, or set `pi-vscode.path`.",
+    "Install script",
+    "Install with npm",
+    "Docs",
   );
-  if (action) {
+  if (action === "Docs") {
+    void vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
+  } else if (action) {
     piExistsCache = undefined;
     const terminal = vscode.window.createTerminal({ name: "Install Pi" });
     terminal.show();
-    terminal.sendText(createPiGlobalInstallCommand(action));
+    terminal.sendText(action === "Install script" ? installScript : installNpm);
   }
   return undefined;
 }
 
-export async function upgradePiBinary(): Promise<void> {
-  const piPath = await ensurePiBinary();
-  if (!piPath) return;
-
-  let manager: PiPackageManager | undefined = guessPiPackageManager(piPath);
-  if (!manager) {
-    try {
-      manager = guessPiPackageManager(realpathSync(piPath));
-    } catch {}
-  }
-  if (!manager) {
-    manager = (await vscode.window.showQuickPick([...PI_PACKAGE_MANAGERS], {
-      placeHolder: `Could not infer the package manager for ${piPath}. Choose one to upgrade Pi globally.`,
-    })) as PiPackageManager | undefined;
-  }
-  if (!manager) return;
-
-  const terminal = vscode.window.createTerminal({ name: "Upgrade Pi" });
-  terminal.show();
-  terminal.sendText(createPiUpgradeCommand(manager, piPath));
-  void vscode.window.showInformationMessage(`Upgrading Pi with ${manager}. Found pi at: ${piPath}`);
-}
-
 export function createPiShellArgs(
   extensionUri: vscode.Uri,
-  options: { extraArgs?: string[]; contextLines?: string[] } = {},
+  options: { extraArgs?: string[] } = {},
 ): string[] {
-  const args = createPiBaseArgs(extensionUri, options.contextLines);
+  const args: string[] = ["--extension", join(extensionUri.fsPath, BRIDGE_EXTENSION_PATH)];
+  if (BRIDGE_BOOTSTRAP_LINES.length > 0) {
+    args.push("--append-system-prompt", BRIDGE_BOOTSTRAP_LINES.join("\n\n"));
+  }
   if (options.extraArgs?.length) args.push(...options.extraArgs);
   return args;
-}
-
-export function createPiRpcArgs(extensionUri: vscode.Uri): string[] {
-  return ["--mode", "rpc", "--no-session", ...createPiBaseArgs(extensionUri)];
 }
 
 export function createPiEnvironment(
@@ -93,11 +74,4 @@ export function createPiEnvironment(
     PI_VSCODE_BRIDGE_URL: bridgeConfig.url,
     PI_VSCODE_BRIDGE_TOKEN: bridgeConfig.token,
   };
-}
-
-function createPiBaseArgs(extensionUri: vscode.Uri, contextLines?: string[]): string[] {
-  const args: string[] = ["--extension", join(extensionUri.fsPath, BRIDGE_EXTENSION_PATH)];
-  const bootstrapLines = [...BRIDGE_BOOTSTRAP_LINES, ...(contextLines ?? [])];
-  if (bootstrapLines.length > 0) args.push("--append-system-prompt", bootstrapLines.join("\n\n"));
-  return args;
 }

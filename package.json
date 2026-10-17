@@ -22,7 +22,7 @@
     "fmt": "oxlint . --fix && oxfmt .",
     "lint": "oxlint . && oxfmt --check .",
     "typecheck": "tsgo --noEmit --skipLibCheck",
-    "test": "pnpm lint && pnpm typecheck"
+    "test": "pnpm lint && pnpm typecheck && vitest run"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",
@@ -45,15 +45,6 @@
         }
       }
     },
-    "chatParticipants": [
-      {
-        "id": "pi-vscode.chat",
-        "fullName": "Pi Coding Agent",
-        "name": "pi",
-        "description": "Chat with Pi coding agent",
-        "isSticky": true
-      }
-    ],
     "commands": [
       {
         "command": "pi-vscode.open",
@@ -64,22 +55,6 @@
         }
       },
       {
-        "command": "pi-vscode.openWithFile",
-        "title": "Pi: Open with File",
-        "icon": {
-          "light": "assets/logo-light.svg",
-          "dark": "assets/logo.svg"
-        }
-      },
-      {
-        "command": "pi-vscode.sendSelection",
-        "title": "Pi: Send Selection"
-      },
-      {
-        "command": "pi-vscode.upgrade",
-        "title": "Pi: Upgrade Pi and Packages"
-      },
-      {
         "command": "pi-vscode.openInNewWindow",
         "title": "Pi: Open in New Window",
         "icon": {
@@ -88,44 +63,12 @@
         }
       }
     ],
-    "menus": {
-      "editor/title": [
-        {
-          "command": "pi-vscode.openWithFile",
-          "group": "navigation"
-        }
-      ],
-      "explorer/context": [
-        {
-          "command": "pi-vscode.openWithFile",
-          "group": "navigation"
-        }
-      ]
-    },
     "terminal": {
       "profiles": [
         {
           "id": "pi-vscode.terminal-profile",
           "title": "Pi",
           "icon": "pi-logo"
-        }
-      ]
-    },
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "pi",
-          "title": "Pi",
-          "icon": "assets/logo.svg"
-        }
-      ]
-    },
-    "views": {
-      "pi": [
-        {
-          "type": "webview",
-          "id": "pi-vscode.packages",
-          "name": "Packages"
         }
       ]
     },

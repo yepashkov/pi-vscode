@@ -76,16 +76,16 @@ Each phase ends with `pnpm fmt && pnpm typecheck && pnpm build` and a commit.
 
 ### Phase 1: Remove what isn't needed
 
-- [ ] Delete `src/chat.ts`. Remove the `chatParticipants` contribution and its wiring in `src/extension.ts`.
-- [ ] Delete `src/packages.ts`. Remove the Packages webview, the activity bar container and its view.
-- [ ] Delete `src/upgrade.ts` and the `Pi: Upgrade Pi and Packages` command. Keep the install hint in
+- [x] Delete `src/chat.ts`. Remove the `chatParticipants` contribution and its wiring in `src/extension.ts`.
+- [x] Delete `src/packages.ts`. Remove the Packages webview, the activity bar container and its view.
+- [x] Delete `src/upgrade.ts` and the `Pi: Upgrade Pi and Packages` command. Keep the install hint in
       `src/pi.ts` for when Pi is missing, but use the current package name `@earendil-works/pi-coding-agent`
       and the official install instructions.
-- [ ] Remove the `Pi: Open with File` and `Pi: Send Selection` commands and their menu entries
+- [x] Remove the `Pi: Open with File` and `Pi: Send Selection` commands and their menu entries
       (`editor/title`, `explorer/context`), plus `buildOpenWithFileContext`.
-- [ ] Decide about `Pi: Open in New Window`: keep it if it's cheap.
-- [ ] Remove the `test/resolve.test.ts` cases for deleted code, if any.
-- [ ] Check: the extension activates, the status bar button opens Pi, and nothing references the deleted modules.
+- [x] Decide about `Pi: Open in New Window`: keep it if it's cheap. (Kept.)
+- [x] Remove the `test/resolve.test.ts` cases for deleted code, if any.
+- [x] Check: the extension activates, the status bar button opens Pi, and nothing references the deleted modules.
 
 ### Phase 2: Launch behavior
 
