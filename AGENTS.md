@@ -1,93 +1,141 @@
-# pi-vscode — VS Code Extension for Pi Coding Agent
+# pi-vscode — VS Code Extension for Pi Coding Agent (personal fork)
 
 **Always keep AGENTS.md updated with project status**.
 
-> **Fork in progress.** This is a personal fork. The work is defined in [PLAN.md](PLAN.md): follow its
-> phases in order and tick the checkboxes as you go. Upstream is the `upstream` git remote.
+> Personal fork of [pithings/pi-vscode](https://github.com/pithings/pi-vscode). The fork plan is
+> [PLAN.md](PLAN.md); all phases are implemented. Phase 9 still needs the manual checks after
+> installing the `.vsix`. Upstream is the `upstream` git remote.
 >
 > Identity: publisher `ypashkov`, display name `Pi (ypashkov)`, version `0.1.0`. Command, setting and env
-> var names stay `pi-vscode.*` / `PI_VSCODE_*`. Distributed only as a local `.vsix` (`pnpm package`); no
-> Marketplace publishing (CI only builds).
+> var names stay `pi-vscode.*` / `PI_VSCODE_*`, so `pi0.pi-vscode` must be uninstalled first. Distributed
+> only as a local `.vsix` (`pnpm package`). No Marketplace publishing (CI only builds).
+
+## Scope
+
+1. Open Pi in a VS Code terminal tab (status bar button, `Pi: Open`, `Ctrl+Alt+3`) and restore Pi tabs
+   after a window reload.
+2. Connect Pi to the editor: automatic context, a few direct tools, LSP through codemode, terminal output.
+
+Out of scope: Pi configuration UI, package management, Pi upgrades, Chat panel / `@pi`, Marketplace.
 
 ## Architecture
 
-- **Terminal-based**: Opens pi in a VS Code integrated terminal with full TUI/PTY support
-- **Local IDE bridge**: VS Code starts a localhost HTTP bridge with an auth token and injects it into each pi terminal via env vars
-- **Bundled pi extension**: `bridge/pi-vscode-bridge.js` is passed to pi via `--extension` so the agent can call back into VS Code as custom tools
-- **Minimal**: Small TypeScript extension host plus one bundled pi bridge script, no framework dependencies
+- **Terminal-based**: Pi runs as the terminal's shell process (no shell) with full TUI/PTY support
+- **Local IDE bridge**: VS Code starts a localhost HTTP server (`POST /rpc`, token header
+  `x-pi-vscode-authorization`) and injects `PI_VSCODE_BRIDGE_URL`, `PI_VSCODE_BRIDGE_TOKEN` and a
+  per-terminal `PI_VSCODE_TERMINAL_ID` into each Pi terminal
+- **Bundled Pi extension**: `bridge/pi-vscode-bridge.js` is passed with `--extension`. It registers the
+  tools, injects the automatic context, keeps the tools active on resume, drives the footer status
+  and reports the session file for restore. Every RPC call sends Pi's `cwd` so relative paths resolve
+  against it first
+- **Tool results**: VS Code returns `{ text, details }`. `text` is compact model-facing text, `details`
+  is structured data for rendering
+- **Positions**: all tool input and output is 1-based (`L12:5`). The footer `getStatus` payload stays
+  0-based internally
 
 ## Source Files
 
-- `src/extension.ts` — Thin activation/wiring layer for commands, status bar, terminal profile, and bridge lifecycle
-- `src/pi.ts` — Pi binary resolution, install prompt (`@earendil-works/pi-coding-agent`, pi.dev installer), launch args, bridge env helpers
-- `src/terminal.ts` — Terminal creation and placement
-- `src/sessions.ts` — Per-terminal pi session tracking and restore-on-activation helper (workspaceState-backed)
-- `src/bridge/server.ts` — HTTP server setup, auth, request parsing, VS Code event subscriptions
-- `src/bridge/handlers.ts` — RPC method handlers for editor state/status, diagnostics, symbols, definitions/declarations/implementations, hovers, references, workspace symbol search, code actions, formatting, and edits
-- `src/bridge/serialize.ts` — Selection/status/editor/diagnostic/symbol/code-action serialization helpers
-- `src/bridge/state.ts` — Bridge notification and code-action cache state
-- `src/bridge/types.ts` — Bridge type definitions (selection, editor info, notifications, RPC, state)
-- `src/bridge/utils.ts` — Path resolution, request parsing, range helpers
-- `bridge/pi-vscode-bridge.js` — Bundled pi extension registering VS Code bridge tools for pi
-- `dist/extension.cjs` — CJS wrapper for VS Code (loads ESM bundle via dynamic import)
+- `src/extension.ts` — Activation: bridge, session tracker, status bar, `pi-vscode.open`,
+  `pi-vscode.openInNewWindow`, terminal profile
+- `src/pi.ts` — Pi binary resolution, install prompt (pi.dev installer or npm
+  `@earendil-works/pi-coding-agent`), launch args (`--extension`, `--append-system-prompt`), bridge env
+- `src/_resolve.ts` — Pure Pi binary lookup (custom path, workspace `node_modules/.bin`, global dirs, `PATH`)
+- `src/terminal.ts` — Terminal creation and placement, launch cwd (active file's workspace folder,
+  else first folder), session-file header `cwd` for restores, optional editor-group lock
+- `src/sessions.ts` — Per-terminal Pi session tracking and restore on activation (workspaceState)
+- `src/constants.ts` — Terminal title, bridge path, `BRIDGE_BOOTSTRAP_LINES` (system prompt addition)
+- `src/bridge/server.ts` — HTTP server, auth, selection tracking, creates terminal recorder and
+  reveal highlighter
+- `src/bridge/handlers.ts` — RPC methods (see below)
+- `src/bridge/format.ts` — Pure text formatting: path relativization, grouping by file, limits and
+  `+N more`, diagnostics/locations rendering, automatic context line. No `vscode` import (unit-tested)
+- `src/bridge/serialize.ts` — VS Code objects → plain items (diagnostics, locations with line previews,
+  symbols, hover text), selection capture for state and footer
+- `src/bridge/terminal-buffer.ts` — Pure terminal recording: ANSI stripping, carriage returns,
+  alternate-screen detection, per-command line buffer, per-terminal ring buffers, output formatting
+  (unit-tested)
+- `src/bridge/terminal-output.ts` — Shell integration subscription (`onDidStart/EndTerminalShellExecution`,
+  `execution.read()` called immediately), skips Pi's own terminals and ignored commands
+- `src/bridge/reveal.ts` — Temporary highlight decoration for `vscode_reveal`
+- `src/bridge/state.ts` / `types.ts` — Bridge state (latest selection and when it changed, code
+  action cache with short ids `a1…`, recorder, highlighter) and types
+- `src/bridge/utils.ts` — Path resolution (absolute, `folder/rel`, Pi cwd, workspace folders), 1-based
+  range/position parsing, param readers
+- `bridge/pi-vscode-bridge.js` — Bundled Pi extension
+- `test/*.test.ts` — vitest unit tests (`_resolve`, `format`, `terminal-buffer`)
+- `test/e2e/` — Manual end-to-end harnesses (isolated VS Code instance; Pi with a scripted model)
+
+## RPC methods (`src/bridge/handlers.ts`)
+
+| Method                  | Used by                                  |
+| ----------------------- | ---------------------------------------- |
+| `getStatus`             | Footer status (0-based payload)          |
+| `reportTerminalSession` | Session restore map                      |
+| `getContextSummary`     | Automatic context (`before_agent_start`) |
+| `getContext`            | `vscode_context`                         |
+| `getDiagnostics`        | `vscode_diagnostics`                     |
+| `reveal`                | `vscode_reveal`                          |
+| `getTerminalOutput`     | `vscode_terminal_output`                 |
+| `getTerminalCommands`   | List only (not bound to a tool)          |
+| `lsp`                   | `vscode_lsp` (codemode)                  |
+| `codeActions`           | `vscode_code_actions` (codemode)         |
+| `format`                | `vscode_format` (codemode)               |
+
+## Tools
+
+- Direct (declared to the model): `vscode_context`, `vscode_diagnostics`, `vscode_reveal`,
+  `vscode_terminal_output` (~570 tokens of declarations)
+- Codemode-only (`exposure: "codemode"`, namespace `vscode`): `vscode_lsp`, `vscode_code_actions`,
+  `vscode_format`
+- All tools carry `annotations`. Code actions and format are `executionMode: "sequential"` and not
+  read-only
+- Code actions and format save files that were clean before the edit. Code action commands are
+  awaited for at most 5 s (some open pickers)
+
+## Behavior notes
+
+- **Active file**: while the Pi terminal has focus there is no active text editor, so the bridge uses
+  the latest observed selection, unless that file's tab was closed (then the first visible editor)
+- **Automatic context**: one hidden `vscode-context` custom message per user prompt, skipped when the
+  editor key (file, dirty flag, selection, selected text, counts; not the age) is unchanged. Selections
+  ≤ 20 lines and ≤ 2 KB are included as a fenced block. The last failed terminal command is added once
+  if it is still the latest command in its terminal and ended in the last 30 minutes. Disabled with
+  `pi-vscode.autoContext`
+- **Resume fix**: Pi restores the transcript's tool set on resume. The bridge re-adds `DIRECT_TOOLS` on
+  `session_start`, `session_tree` and `before_agent_start`
+- **Terminal output**: 20 commands per terminal, 10 terminals, last 200 lines per command, lines capped
+  at 2000 chars, memory only. Alternate-screen switch → `fullscreen: output not recorded`. VS Code can
+  drop the tail of very large output bursts
+- **Reveal**: opens the file in an editor group that isn't showing a terminal, with `preserveFocus`,
+  selects the first range, highlights all ranges (theme `editor.findMatchHighlightBackground`, labels as
+  `after` text). Cleared on the next reveal, on edit, or after 60 s
+- **Sessions**: on `session_start` the bridge reports `{terminalId, sessionFile}`. VS Code stores the map
+  in `workspaceState` (`pi-vscode.terminalSessions`) and recreates terminals with `--session <file>` on
+  activation, in the session header's `cwd`. Terminals closed explicitly are removed; missing files are
+  pruned
+- **Footer**: `ctx.ui.setStatus("pi-vscode", …)` refreshed every 1.5 s with file, cursor/selection,
+  language, dirty marker and diagnostic counts
+
+## Settings
+
+`pi-vscode.path`, `pi-vscode.lockEditorGroup` (false), `pi-vscode.autoContext` (true),
+`pi-vscode.terminalOutput.enabled` (true), `pi-vscode.terminalOutput.ignoreCommands` ([]).
 
 ## Build
 
-- Source is ESM (`"type": "module"` in package.json)
-- Bundled with rolldown → `dist/extension.cjs` (external: vscode)
-- `dist/extension.cjs` is the CJS bundle output by rolldown (source is ESM, bundled to CJS)
+- Source is ESM (`"type": "module"`), bundled with rolldown to `dist/extension.cjs` (external: vscode)
 - Tooling: `tsgo` (typecheck), `oxlint` + `oxfmt` (lint/format), `vitest` (tests)
 - `pnpm build` / `pnpm dev` (watch) / `pnpm package` / `pnpm test` (lint + typecheck + vitest)
-- `rolldown.config.ts` should not use unsupported `output.clean`; keep output config minimal to avoid build warnings
+- `rolldown.config.ts` should not use unsupported `output.clean`; keep output config minimal
 
 ## Pre-commit Checks
 
-After finalizing changes, always run both:
+After finalizing changes, always run:
 
-- `pnpm fmt` — auto-fix lint and formatting
-- `pnpm typecheck` — ensure no type errors
+- `pnpm fmt`: auto-fix lint and formatting
+- `pnpm typecheck`: ensure no type errors
+- `npx vitest run` when touching `format.ts`, `terminal-buffer.ts` or `_resolve.ts`
 
 ## Icons
 
 See [.agents/docs/icons.md](.agents/docs/icons.md)
-
-## UI
-
-- **Status bar button** (right-aligned) with `$(pi-logo) Pi` label — opens the pi terminal on click
-- **Pi footer status** in the terminal TUI shows live VS Code context: active file, cursor/selection, language, dirty state, and diagnostic counts
-- No panel webviews — minimal footprint
-- Activation: `onStartupFinished` so the status bar button appears immediately
-
-## Commands
-
-- `Pi: Open` (`Ctrl+Alt+3`) — Opens/focuses the pi terminal
-- `Pi: Open in New Window` — Opens a pi terminal and moves it to a new window
-
-## Notes
-
-- One pi terminal profile per window; new launches reuse the same title and colocate beside the editor
-- New Pi terminals start in the workspace folder of the active (or first visible) file editor, falling back to the first workspace folder; restored sessions start in the `cwd` from their session file header
-- `pi-vscode.lockEditorGroup` (default `false`) controls whether the editor group is locked after opening Pi
-- `BRIDGE_BOOTSTRAP_LINES` (`src/constants.ts`) is appended to Pi's system prompt and describes the automatic context line, the direct tools and the codemode-only `vscode` namespace
-- Terminal cleaned up on close, recreated on next command
-- CJS wrapper pattern allows `"type": "module"` while satisfying VS Code's `require()` loading
-- Pi binary auto-detected from common paths (`~/.bun/bin/pi`, `~/.local/bin/pi`, etc.) or configurable via `pi-vscode.path` setting
-- No Pi configuration, package management, upgrades or Chat panel: Pi is configured via `~/.pi/agent/*.json` and updated by Pi itself
-- Terminal shell is the pi binary itself (not a shell running pi)
-- Every pi launch injects `PI_VSCODE_BRIDGE_URL`, `PI_VSCODE_BRIDGE_TOKEN`, and a per-terminal `PI_VSCODE_TERMINAL_ID` plus `--extension bridge/pi-vscode-bridge.js`
-- On `session_start`, the pi bridge reports `{terminalId, sessionFile}` via the `reportTerminalSession` RPC; VS Code stores the map in `workspaceState` under `pi-vscode.terminalSessions` and, on next activation, recreates each terminal with `--session <sessionFile>` so prior pi conversations resume across IDE reloads. Terminals closed explicitly (non-`Shutdown` exit reason) are removed from the map; entries whose session file no longer exists on disk are pruned on activation
-- The bundled pi bridge extension refreshes a `ctx.ui.setStatus("pi-vscode", ...)` footer entry every 1.5 seconds so the bottom of pi's TUI reflects the current VS Code editor context
-- Bridge tool coverage currently includes: current selection, latest cached selection, diagnostics, open editors, workspace folders, aggregate editor state, opening files in VS Code, dirty/save state, document symbols, definitions, type definitions, implementations, declarations, hover info, workspace symbol search, references, code actions, executing code actions, applying workspace edits, document/range formatting through VS Code providers, buffered IDE notifications, and showing VS Code info/warning/error notifications
-- Formatting bridge methods (`formatDocument`, `formatRange`) call `vscode.executeFormatDocumentProvider` / `vscode.executeFormatRangeProvider`, convert the returned `TextEdit[]` into a `WorkspaceEdit`, and apply it with `workspace.applyEdit`
-- Bridge notifications now reset dirty state on save, refresh latest selection on active-editor switches, `vscode_get_selection` falls back to the latest cached VS Code selection while the pi terminal has focus, and mutating VS Code bridge tools are marked sequential to reduce parallel edit races
-- The bundled pi bridge truncates oversized JSON tool results into a valid wrapper object
-- README bridge docs now group tools into inspection vs action categories, include formatting tools and `vscode_show_notification`, and document important parameter/behavior notes (`selection` vs `start`/`end`, notification polling, cached code action ids)
-
-## Bridge TODO
-
-- [x] 1. Add `checkDocumentDirty` and `saveDocument` bridge methods and pi tools
-- [x] 2. Add symbol/reference/code-action bridge methods and pi tools
-- [x] 3. Add buffered bridge notifications for selection/diagnostics/editor/save state changes plus tools to read/clear them
-- [x] 4. Add apply-workspace-edit / quick-fix execution support
-- [x] 5. Add an RPC-driven chat participant path while preserving the terminal workflow for direct Pi usage
-- [ ] 6. Consider a richer webview/session UI backed by the same RPC bridge

@@ -1,114 +1,136 @@
 # pi-vscode
 
 > **Personal fork** of [pithings/pi-vscode](https://github.com/pithings/pi-vscode). It is not published
-> to any marketplace. Build it locally with `pnpm package` and install the `.vsix`. See [PLAN.md](PLAN.md).
+> to any marketplace. Build it locally and install the `.vsix`. See [PLAN.md](PLAN.md) for the reasoning.
 
-Minimal VS Code extension for [pi coding agent](https://pi.dev/).
+A lean VS Code extension for the [Pi coding agent](https://pi.dev/). It does two things:
 
-## Features
+1. **Opens Pi** in a VS Code terminal tab from the status bar button, the `Pi: Open` command or
+   `Ctrl+Alt+3`, and restores Pi tabs after a window reload.
+2. **Connects Pi to the editor**, so the agent knows which file, selection, diagnostics and terminal
+   errors you are looking at without being told.
 
-- **Terminal-based** — Opens pi as an integrated terminal with full TUI/PTY support (opens beside the editor)
-- **VS Code bridge** — Bundles a pi extension and local bridge so pi can query live editor state
-- **Editor awareness** — pi can inspect the active editor, current/latest selection, open editors, workspace folders, and VS Code diagnostics (LSP / lint / type errors)
-- **Live VS Code footer status** — pi's terminal UI shows the active VS Code file, cursor/selection, language, dirty marker, and diagnostic counts in its bottom status area
-- **Status bar button** — PI button in the status bar for quick access
-- **Open with file context** — Send current file path and line range (or cursor position) to pi, available from the editor title bar
-- **Send selection** — Send selected text directly to the pi terminal
-- **`@pi` chat participant** — Use `@pi` in VS Code Chat for streamed RPC-backed replies while keeping the terminal workflow for normal Pi sessions
-- **Package manager** — Browse, search, install, and uninstall pi packages from the sidebar with live output streaming and cancel support; automatically detects package capabilities (extensions, skills, prompts, themes)
-- **Auto-detection** — Finds the pi binary automatically from common paths (`~/.bun/bin`, `~/.local/bin`, `~/.npm-global/bin`)
-
-<img width="945" height="725" alt="image" src="https://github.com/user-attachments/assets/91dbaca4-6d27-490a-8395-94a9c4d07625" />
+Pi itself is configured through `~/.pi/agent/*.json` and updated with `pi update`. This extension
+has no configuration UI, package manager, upgrade command or Chat panel.
 
 ## Requirements
 
-- `pi` CLI installed (`npm i -g @mariozechner/pi-coding-agent` or `bun i -g @mariozechner/pi-coding-agent`)
-- An API key configured for at least one provider
+- Pi installed (`curl -fsSL https://pi.dev/install.sh | sh`, or
+  `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`)
+- VS Code 1.110 or newer
 
 ## Install
 
-Available on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=pi0.pi-vscode) and [Open VSX](https://open-vsx.org/extension/pi0/pi-vscode):
-
 ```bash
-# VS Code / Cursor
-ext install pi0.pi-vscode
-
-# Open VSX (VSCodium, etc.)
-ovsx get pi0.pi-vscode
+pnpm install
+pnpm package                               # builds pi-vscode-0.1.0.vsix
+code --uninstall-extension pi0.pi-vscode   # the upstream extension uses the same command ids
+code --install-extension pi-vscode-0.1.0.vsix
 ```
+
+Then reload the VS Code window.
 
 ## Commands
 
-| Command                       | Keybinding       | Description                                                                              |
-| ----------------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
-| `Pi: Open`                    | `Ctrl+Alt+3`     | Open or focus the pi terminal                                                            |
-| `Pi: Open with File`          | Editor title bar | Open pi with current file context                                                        |
-| `Pi: Send Selection`          | —                | Send selected text to pi terminal                                                        |
-| `Pi: Upgrade Pi and Packages` | —                | Find the pi binary, infer its package manager, upgrade pi globally, then run `pi update` |
+| Command                  | Keybinding   | Description                                    |
+| ------------------------ | ------------ | ---------------------------------------------- |
+| `Pi: Open`               | `Ctrl+Alt+3` | Open a Pi terminal beside the editor           |
+| `Pi: Open in New Window` | —            | Open a Pi terminal and move it to a new window |
 
-## Sidebar
+New Pi terminals start in the workspace folder of the active file (falling back to the first
+workspace folder). Restored sessions start in the directory recorded in their session file.
 
-The **Pi** activity bar icon opens a sidebar with:
+## Settings
 
-- **Packages view** — Search the npm registry for `pi-package` packages, see capability labels (extensions, skills, prompts, themes), install/uninstall with live streamed output, cancel in-progress operations, and use **Upgrade Pi and Packages** to upgrade the pi CLI plus installed pi packages from the sidebar
+| Setting                                   | Default | Description                                                                  |
+| ----------------------------------------- | ------- | ---------------------------------------------------------------------------- |
+| `pi-vscode.path`                          | `""`    | Absolute path to the `pi` binary. Empty means auto-detect                    |
+| `pi-vscode.lockEditorGroup`               | `false` | Lock the editor group after opening Pi in it                                 |
+| `pi-vscode.autoContext`                   | `true`  | Add a hidden editor-context line before each prompt (see below)              |
+| `pi-vscode.terminalOutput.enabled`        | `true`  | Record recent commands and output from VS Code shell terminals (memory only) |
+| `pi-vscode.terminalOutput.ignoreCommands` | `[]`    | Commands never recorded, matched against the first word (e.g. `ssh`, `op`)   |
 
-## Bridge tools exposed to pi
+## How Pi sees the editor
 
-Each pi terminal launched by the extension loads a bundled pi extension that can call back into live VS Code APIs. The same extension also updates pi's footer status every few seconds with the active VS Code file, cursor/selection, language id, unsaved-change marker, and diagnostic summary.
+Each Pi terminal loads a bundled Pi extension (`bridge/pi-vscode-bridge.js`) that talks to VS Code
+over a localhost HTTP bridge protected by a per-window token. Output is compact text with
+workspace-relative paths (`folder/path` in multi-root workspaces), 1-based `L12:5` positions and
+results grouped by file. Long results end with `+N more`.
 
-### Inspection tools
+### Automatic context
 
-| Tool                           | What it returns                                                                                                                                                        |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vscode_get_editor_state`      | Aggregate snapshot of workspace folders, active editor metadata, current selection, latest cached selection, and open editors                                          |
-| `vscode_get_selection`         | Current editor selection including selected text, file path, and coordinates; falls back to the latest cached selection when pi terminal focus hides the active editor |
-| `vscode_get_latest_selection`  | Most recent cached selection seen by the extension, even if focus already moved                                                                                        |
-| `vscode_get_diagnostics`       | VS Code diagnostics for a specific file or the whole workspace                                                                                                         |
-| `vscode_get_open_editors`      | Visible/open file editors with language, dirty state, and active flag                                                                                                  |
-| `vscode_get_workspace_folders` | Workspace folders for the current VS Code window                                                                                                                       |
-| `vscode_get_document_symbols`  | Outline symbols for a file from the active language server                                                                                                             |
-| `vscode_get_definitions`       | Symbol definition locations at a given file position                                                                                                                   |
-| `vscode_get_type_definitions`  | Symbol type-definition locations at a given file position                                                                                                              |
-| `vscode_get_implementations`   | Concrete implementation locations for an interface or abstract member                                                                                                  |
-| `vscode_get_declarations`      | Symbol declaration locations at a given file position                                                                                                                  |
-| `vscode_get_hover`             | Hover docs, inferred types, signatures, and markdown/code snippets from the language server                                                                            |
-| `vscode_get_workspace_symbols` | Global workspace symbol search through VS Code language providers                                                                                                      |
-| `vscode_get_references`        | Symbol references at a given file position                                                                                                                             |
-| `vscode_get_code_actions`      | Available code actions / quick fixes for a selection or explicit range, plus intersecting diagnostics                                                                  |
-| `vscode_get_notifications`     | Buffered bridge events such as selection, editor, diagnostics, save, and dirty-state changes                                                                           |
+Before each prompt, Pi gets a hidden line like this:
 
-### Action tools
+```
+[VS Code] active: src/agent.py · selection L11 (1 line, 12s ago) · 2 errors, 0 warnings
+```
 
-| Tool                          | What it does                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| `vscode_open_file`            | Opens a file in VS Code and can reveal/select a range                                            |
-| `vscode_check_document_dirty` | Checks whether a file is open and whether it has unsaved changes                                 |
-| `vscode_save_document`        | Saves a document through VS Code                                                                 |
-| `vscode_execute_code_action`  | Executes a previously returned code action by `actionId`                                         |
-| `vscode_apply_workspace_edit` | Applies explicit range-based text replacements through VS Code so open buffers stay synchronized |
-| `vscode_format_document`      | Runs the active document formatter for a file and applies the resulting edits through VS Code    |
-| `vscode_format_range`         | Runs the active range formatter for a selection/range and applies the resulting edits            |
-| `vscode_clear_notifications`  | Clears the buffered bridge notification queue                                                    |
-| `vscode_show_notification`    | Shows an info, warning, or error notification inside VS Code                                     |
+A selection of up to 20 lines and 2 KB is included as a fenced block. If a command in a VS Code
+terminal failed in the last 30 minutes and is still the latest command in that terminal, a second
+line names it. The line is skipped when nothing has changed since the last one. Questions like
+"what's wrong with this line?" need no tool call.
 
-### Notes
+### Tools declared to the model
 
-- Paths accepted by file-based bridge tools can be absolute or workspace-relative.
-- `vscode_get_code_actions` accepts either `selection` or explicit `start` / `end` positions.
-- `vscode_execute_code_action` only works with an `actionId` returned by the most recent `vscode_get_code_actions` calls while that cached entry still exists.
-- `vscode_apply_workspace_edit` applies one or more `{ filePath, range, newText }` replacements via VS Code rather than editing files behind the editor's back.
-- `vscode_format_range` accepts either `selection` or explicit `start` / `end` positions.
-- `vscode_format_document` / `vscode_format_range` use VS Code formatting providers and apply formatter-generated `TextEdit[]` results with `workspace.applyEdit`, which is safer for open or dirty buffers than shelling out.
-- `vscode_get_selection` falls back to the latest cached VS Code selection when focus is in the pi terminal and VS Code reports no active text editor.
-- `vscode_get_notifications` supports `since` and `limit` parameters for incremental polling.
-- Oversized bridge tool results are capped; when a response exceeds the limit, the tool returns a valid JSON wrapper with `truncated: true`, original size metadata, and a `resultJsonPrefix` preview.
+| Tool                     | What it does                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vscode_context`         | Workspace folders, active file, exact selection (with text) or cursor, open editors with unsaved flags and counts                                |
+| `vscode_diagnostics`     | `{ file?, scope?: active \| open \| workspace, severity?: error \| warning \| all }`. Default: active file, errors and warnings                  |
+| `vscode_reveal`          | `{ file, ranges: [{ start, end?, label? }] }`. Opens the file outside Pi's editor group, selects the first range, highlights all ranges for 60 s |
+| `vscode_terminal_output` | Recent shell commands with exit codes, plus the output of one (`id`, else the last failed, else the latest)                                      |
 
-These bridge tools let pi inspect selections, diagnostics, symbols, definitions, declarations, implementations, hover/type info, workspace-wide symbol search, references, quick-fix availability, dirty state, and recent IDE events, while also safely opening files, saving buffers, applying workspace edits, formatting open buffers through VS Code providers, running VS Code code actions, and surfacing notifications back to the user.
+### Codemode-only tools (`vscode` namespace)
 
-## Configuration
+These are not declared to the model. Pi's `codemode` tool lists them and scripts call them, e.g.
+`await tools.vscode_lsp({ op: "references", file: "src/a.ts", line: 3, character: 5 })`.
 
-| Setting          | Default | Description                                             |
-| ---------------- | ------- | ------------------------------------------------------- |
-| `pi-vscode.path` | `""`    | Absolute path to the pi binary (auto-detected if empty) |
+| Tool                  | What it does                                                                                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vscode_lsp`          | `op`: `definition`, `type_definition`, `implementation`, `declaration`, `references`, `hover` (at `file`/`line`/`character`, defaulting to the cursor), `document_symbols`, `workspace_symbols` (`query`) |
+| `vscode_code_actions` | `{ action: "list", file, range? }` returns short ids (`a1`, …). `{ action: "apply", id }` applies one                                                                                                     |
+| `vscode_format`       | `{ file, range? }` runs the VS Code formatter                                                                                                                                                             |
 
-On Windows, an extensionless `pi-vscode.path` is auto-probed for `.cmd`/`.exe`/`.ps1` variants so extensionless npm shims work out of the box.
+Code actions and formatting save files that had no unsaved changes before, so the disk matches what
+Pi reads. Files with unsaved changes are left unsaved. A code action whose command opens a picker
+returns after 5 seconds and says that it is still waiting for input.
+
+### Resuming sessions
+
+Pi restores the tool set saved in a session's transcript, which drops tools that the session never
+had (for example, a session started in a plain terminal). The bridge re-adds its tools on session
+start, after `/tree` navigation and before each run, so `/resume`, `--continue` and window-reload
+restore all work without `/reload`.
+
+### Footer
+
+Pi's footer shows the active VS Code file, cursor or selection, language, an unsaved marker and
+diagnostic counts, refreshed every 1.5 seconds.
+
+## Terminal output
+
+Commands are recorded through VS Code's shell integration API (on by default for bash, zsh, fish and
+pwsh), from the moment the extension starts. For each terminal the extension keeps the last 20
+commands and the last 200 lines of each, with ANSI sequences stripped, in memory only. Full-screen
+programs (`vim`, `less`, `htop`, `pi`) are detected by their alternate-screen switch and marked
+`fullscreen: output not recorded`. Pi's own terminals run without a shell and are never recorded.
+
+Known limitation: for commands that print a very large amount of output in a burst, VS Code may end
+the output stream before delivering the last few hundred lines.
+
+## Development
+
+```bash
+pnpm build      # bundle to dist/extension.cjs
+pnpm dev        # watch
+pnpm test       # lint + typecheck + vitest
+pnpm fmt        # oxlint --fix + oxfmt
+pnpm package    # .vsix
+```
+
+`test/e2e/` has two manual end-to-end harnesses: one runs the extension in an isolated VS Code
+instance and calls the bridge over HTTP, the other runs Pi with a scripted model against a mock
+bridge. See [test/e2e/README.md](test/e2e/README.md).
+
+## License
+
+MIT
