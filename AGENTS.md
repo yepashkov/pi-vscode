@@ -2,6 +2,9 @@
 
 **Always keep AGENTS.md updated with project status**.
 
+> **Fork in progress.** This is a personal fork. The work is defined in [PLAN.md](PLAN.md): follow its
+> phases in order and tick the checkboxes as you go. Upstream is the `upstream` git remote.
+
 ## Architecture
 
 - **Terminal-based**: Opens pi in a VS Code integrated terminal with full TUI/PTY support
