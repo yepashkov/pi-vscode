@@ -16,6 +16,15 @@ export default function (pi) {
   let statusGeneration = 0;
   let lastStatusKey;
 
+  // Tools declared to the model. Resuming a session restores the tool set saved in its transcript,
+  // which may predate these tools (e.g. a session started in a plain terminal), so they are added
+  // back explicitly on session start, tree navigation, and before each run.
+  const DIRECT_TOOLS = ["vscode_context", "vscode_diagnostics", "vscode_reveal"];
+
+  // Automatic context: the last injected editor key and failed terminal command id.
+  let lastContextKey;
+  let lastCommandId;
+
   const callBridge = async (method, params = {}) => {
     const response = await fetch(`${bridgeUrl}/rpc`, {
       method: "POST",
@@ -196,9 +205,48 @@ export default function (pi) {
     } catch {}
   };
 
+  const ensureDirectTools = () => {
+    try {
+      const active = pi.getActiveTools();
+      const missing = DIRECT_TOOLS.filter((name) => !active.includes(name));
+      if (missing.length > 0) pi.setActiveTools([...active, ...missing]);
+    } catch {}
+  };
+
   pi.on("session_start", async (_event, ctx) => {
+    ensureDirectTools();
+    lastContextKey = undefined;
+    lastCommandId = undefined;
     startStatusUpdates(ctx);
     await reportTerminalSession(ctx);
+  });
+
+  pi.on("session_tree", async () => {
+    ensureDirectTools();
+  });
+
+  pi.on("before_agent_start", async (event) => {
+    ensureDirectTools();
+    if (event.messageType !== "user") return;
+    try {
+      const summary = await callBridge("getContextSummary", {
+        previousKey: lastContextKey,
+        previousCommandId: lastCommandId,
+      });
+      if (!summary?.enabled) return;
+      lastContextKey = summary.key;
+      lastCommandId = summary.commandId;
+      if (!summary.text) return;
+      return {
+        message: {
+          customType: "vscode-context",
+          content: summary.text,
+          display: false,
+        },
+      };
+    } catch {
+      return;
+    }
   });
 
   pi.on("input", async (_event, ctx) => {
@@ -248,8 +296,6 @@ export default function (pi) {
     description:
       "Live VS Code language features (LSP) for workspace files. Lines and columns are 1-based; file, line and character default to the active file and cursor.",
   };
-
-  const DIRECT_TOOLS = ["vscode_context", "vscode_diagnostics", "vscode_reveal"];
 
   const tools = [
     rpcTool({

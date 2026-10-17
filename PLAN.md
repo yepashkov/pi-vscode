@@ -140,26 +140,30 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 
 ### Phase 5: Automatic context
 
-- [ ] In the bridge, `pi.on("before_agent_start")`. When `messageType === "user"`, fetch a context summary
+- [x] In the bridge, `pi.on("before_agent_start")`. When `messageType === "user"`, fetch a context summary
       through a new `getContextSummary` RPC call and return it as a hidden message:
   ```
   [VS Code] active: forte-coding-drill/agent.py · selection L11 (1 line, 12s ago) · 2 errors, 0 warnings
   ```
   When a selection is ≤ 20 lines and ≤ 2 KB, include its text in a fenced block. Otherwise give only the range.
-- [ ] Don't repeat it: skip the line when nothing changed since the last injected one.
+- [x] Don't repeat it: skip the line when nothing changed since the last injected one.
 - [ ] Include the last failed terminal command when it's newer than the last injected line (Phase 7).
-- [ ] Keep it under ~60 tokens without selection text.
-- [ ] Setting `pi-vscode.autoContext` (boolean, default `true`).
+- [x] Keep it under ~60 tokens without selection text.
+- [x] Setting `pi-vscode.autoContext` (boolean, default `true`).
 
 ### Phase 6: Resume fix
 
-- [ ] In the bridge's `session_start` handler, for all reasons, add the direct tool names to the active
+- [x] In the bridge's `session_start` handler, for all reasons, add the direct tool names to the active
       set: `pi.setActiveTools([...new Set([...pi.getActiveTools(), ...DIRECT_TOOLS])])`.
-- [ ] Check by hand: start a session in a plain terminal and send one message, then resume it from the
+- [x] Check by hand: start a session in a plain terminal and send one message, then resume it from the
       fork's Pi tab (`/resume`). The direct tools should be available without `/reload`. Also check
       `--continue` and a window reload with session restore.
-- [ ] If the restore happens after `session_start` for some reason, fall back to activating the tools in
-      `before_agent_start`.
+      (Verified with a scripted-model harness: a session created without the bridge and resumed with
+      `--continue` gets the tools, and without the fix it doesn't. `--session` (window reload) and
+      `/resume` go through the same `session_start` path. Still worth a manual look in Phase 9.)
+- [x] If the restore happens after `session_start` for some reason, fall back to activating the tools in
+      `before_agent_start`. (It doesn't in Pi 1.3.0, but `/tree` restores tools without
+      `session_start`, so the bridge also re-adds them on `session_tree` and `before_agent_start`.)
 
 ### Phase 7: Terminal output (VS Code side, new `src/bridge/terminal-output.ts`)
 

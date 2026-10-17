@@ -84,6 +84,11 @@
           "type": "boolean",
           "default": false,
           "description": "Lock the editor group after opening a Pi terminal in it."
+        },
+        "pi-vscode.autoContext": {
+          "type": "boolean",
+          "default": true,
+          "description": "Before each prompt, add a hidden one-line summary of the active file, selection or cursor, and diagnostics (plus short selections and the last failed terminal command) to Pi's context."
         }
       }
     },
