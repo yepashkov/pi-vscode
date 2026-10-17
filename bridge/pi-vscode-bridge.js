@@ -297,7 +297,7 @@ export default function (pi) {
   const VSCODE_NAMESPACE = {
     name: "vscode",
     description:
-      "Live VS Code language features (LSP) for workspace files. Lines and columns are 1-based; file, line and character default to the active file and cursor.",
+      "Live VS Code language features (LSP) for workspace files. Lines and columns are 1-based; file, line and character default to the active file and cursor. Right after VS Code starts, the language server may still be loading and return partial results; repeat the call if they look incomplete.",
   };
 
   const tools = [

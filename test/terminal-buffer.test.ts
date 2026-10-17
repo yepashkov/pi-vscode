@@ -31,6 +31,21 @@ describe("applyCarriageReturns", () => {
     expect(applyCarriageReturns("downloading 12345\rdone")).toBe("doneloading 12345");
     expect(applyCarriageReturns("plain")).toBe("plain");
   });
+
+  it("renders npm-style spinners (column-1 moves, erase, backspace) as their final state", () => {
+    const output = new CommandOutput();
+    const frames = ["⠙", "⠹", "⠸", "⠇"].map((f) => `${ESC}[1G${f}`).join("");
+    output.append(`Updating x...\n${frames}${ESC}[1G${ESC}[0Kchanged 1 package\n`);
+    output.append(`⠇${ESC}[1G${ESC}[0K79 packages\nab\bc\n10%${ESC}[3D50%\n`);
+    output.finish();
+    expect(output.getLines()).toEqual([
+      "Updating x...",
+      "changed 1 package",
+      "79 packages",
+      "ac",
+      "50%",
+    ]);
+  });
 });
 
 describe("CommandOutput", () => {

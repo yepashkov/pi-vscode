@@ -629,13 +629,20 @@ async function lsp(
   const subject = symbol ? `\`${symbol}\` at ${where}` : where;
 
   if (op === "hover") {
-    const result =
-      (await vscode.commands.executeCommand<vscode.Hover[]>(
-        "vscode.executeHoverProvider",
-        target.uri,
-        target.position,
-      )) ?? [];
-    const text = hoverText(result);
+    const fetchHover = async () =>
+      hoverText(
+        (await vscode.commands.executeCommand<vscode.Hover[]>(
+          "vscode.executeHoverProvider",
+          target.uri,
+          target.position,
+        )) ?? [],
+      );
+    let text = await fetchHover();
+    // TypeScript answers "(loading...)" while its project is still loading; retry once.
+    if (text.includes("(loading...)")) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      text = await fetchHover();
+    }
     return {
       text: text ? `Hover for ${subject}:\n${text}` : `No hover information for ${subject}.`,
     };

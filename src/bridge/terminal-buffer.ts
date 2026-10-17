@@ -20,19 +20,42 @@ export function stripAnsi(text: string): string {
   return text.replace(ANSI_RE, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
 }
 
+// Private-use placeholders for in-line cursor movement, so stripAnsi leaves them alone.
+const BACKSPACE = "\uE001";
+const ERASE_TO_END = "\uE002";
+
 /**
- * Apply carriage returns within one line the way a terminal shows them: text after the last
- * bare `\r` overwrites the start of the line (progress bars end up as their final state).
+ * Turn the cursor movements that spinners and progress bars use into placeholders before the
+ * remaining escape sequences are stripped: `ESC[G`/`ESC[1G` (column 1) becomes `\r`, `ESC[nD`
+ * becomes n backspaces, `ESC[K`/`ESC[0K` becomes erase-to-end, and `\b` becomes a backspace.
+ */
+export function normalizeCursorMoves(text: string): string {
+  return text
+    .replace(/\u001b\[1?G/g, "\r")
+    .replace(/\u001b\[(\d*)D/g, (_, n: string) => BACKSPACE.repeat(Math.min(Number(n || 1), 1000)))
+    .replace(/\u001b\[0?K/g, ERASE_TO_END)
+    .replace(/\u0008/g, BACKSPACE);
+}
+
+/**
+ * Render one line the way a terminal shows it: `\r` returns to column 1, backspace moves left,
+ * erase-to-end clears the rest, and other characters overwrite. Progress bars and spinners end up
+ * as their final state.
  */
 export function applyCarriageReturns(line: string): string {
-  if (!line.includes("\r")) return line;
-  const segments = line.split("\r");
-  let result = "";
-  for (const segment of segments) {
-    if (segment.length >= result.length) result = segment;
-    else result = segment + result.slice(segment.length);
+  if (!/[\r\uE001\uE002]/.test(line)) return line;
+  const cells: string[] = [];
+  let column = 0;
+  for (const char of line) {
+    if (char === "\r") column = 0;
+    else if (char === BACKSPACE) column = Math.max(0, column - 1);
+    else if (char === ERASE_TO_END) cells.length = column;
+    else {
+      while (cells.length < column) cells.push(" ");
+      cells[column++] = char;
+    }
   }
-  return result;
+  return cells.join("");
 }
 
 /** Keeps the last N cleaned lines of one command's output. */
@@ -88,7 +111,7 @@ export class CommandOutput {
   }
 
   private pushRaw(raw: string) {
-    for (let line of stripAnsi(raw.replace(/\r\n/g, "\n")).split("\n")) {
+    for (let line of stripAnsi(normalizeCursorMoves(raw.replace(/\r\n/g, "\n"))).split("\n")) {
       line = applyCarriageReturns(line).trimEnd();
       if (line.length > MAX_LINE_LENGTH) line = `${line.slice(0, MAX_LINE_LENGTH)}…`;
       this.lines.push(line);

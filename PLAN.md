@@ -142,10 +142,13 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 
 - [x] In the bridge, `pi.on("before_agent_start")`. When `messageType === "user"`, fetch a context summary
       through a new `getContextSummary` RPC call and return it as a hidden message:
-  ```
+
+  ```text
   [VS Code] active: forte-coding-drill/agent.py · selection L11 (1 line, 12s ago) · 2 errors, 0 warnings
   ```
+
   When a selection is ≤ 20 lines and ≤ 2 KB, include its text in a fenced block. Otherwise give only the range.
+
 - [x] Don't repeat it: skip the line when nothing changed since the last injected one.
 - [x] Include the last failed terminal command when it's newer than the last injected line (Phase 7).
       (Only when it is still the latest command in its terminal and ended in the last 30 minutes.)
@@ -197,7 +200,7 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 ### Phase 9: Package, install, verify
 
 - [x] Update `README.md` (features, tools, settings) and `AGENTS.md` (files, architecture).
-- [ ] `pnpm package`, then `code --uninstall-extension pi0.pi-vscode`, then
+- [x] `pnpm package`, then `code --uninstall-extension pi0.pi-vscode`, then
       `code --install-extension pi-vscode-0.1.0.vsix`, then reload the window.
       (`pnpm package` done and the unpacked `.vsix` passes `test/e2e/vscode/run.sh`. Uninstall,
       install and reload are left to you: upstream's `deactivate()` closes every Pi terminal, so it
