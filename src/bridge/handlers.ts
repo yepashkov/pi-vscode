@@ -49,9 +49,19 @@ import {
   readRequiredString,
   toPosition,
 } from "./utils.ts";
+import {
+  type CommandRecord,
+  formatCommandList,
+  formatCommandOutput,
+  MAX_LINES_PER_COMMAND,
+} from "./terminal-buffer.ts";
 
 const CONTEXT_SELECTION_MAX_BYTES = 16 * 1024;
 const MAX_OPEN_EDITORS = 50;
+/** A failed terminal command older than this is not mentioned in the automatic context. */
+const FAILED_COMMAND_MAX_AGE_MS = 30 * 60 * 1000;
+const NO_COMMANDS_HINT =
+  "No terminal commands recorded yet. Commands are recorded from VS Code terminals with shell integration (on by default for bash, zsh, fish and pwsh), from the moment the extension started.";
 
 export async function handleRpc(
   method: string,
@@ -78,6 +88,10 @@ export async function handleRpc(
       return codeActions(params, state, cwd);
     case "format":
       return formatFile(params, cwd);
+    case "getTerminalCommands":
+      return getTerminalCommands(params, state);
+    case "getTerminalOutput":
+      return getTerminalOutput(params, state);
     default:
       throw new Error(`Unknown bridge method: ${method}`);
   }
@@ -225,6 +239,20 @@ function getContextSummary(params: Record<string, unknown>, state: BridgeState) 
       isDirty: active.document?.isDirty ?? false,
       selection: selectionInfo(active, state),
       counts: { error: counts.error, warning: counts.warning },
+    };
+  }
+
+  const failed = state.terminals?.enabled() ? state.terminals.history.latestFailed() : undefined;
+  if (
+    failed &&
+    failed.endedAt !== undefined &&
+    Date.now() - failed.endedAt <= FAILED_COMMAND_MAX_AGE_MS
+  ) {
+    input.failedCommand = {
+      id: failed.id,
+      commandLine: failed.commandLine,
+      exitCode: failed.exitCode,
+      ageMs: Date.now() - failed.endedAt,
     };
   }
 
@@ -814,5 +842,61 @@ async function formatFile(
   return {
     text: `Formatted ${scope}: ${plural(edits.length, "edit")} applied${saveNote(saveResult)}.`,
     details: { path, editCount: edits.length, ...saveResult },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// vscode_terminal_output
+// ---------------------------------------------------------------------------
+
+function terminalHistory(state: BridgeState) {
+  if (!state.terminals?.enabled()) {
+    throw new Error("Terminal output recording is disabled (pi-vscode.terminalOutput.enabled).");
+  }
+  return state.terminals.history;
+}
+
+function getTerminalCommands(params: Record<string, unknown>, state: BridgeState): ToolResult {
+  const history = terminalHistory(state);
+  const limit = Math.min(Math.max(readOptionalNumber(params.limit) ?? 10, 1), 50);
+  const records = history.recent(limit);
+  if (records.length === 0) return { text: NO_COMMANDS_HINT };
+  return {
+    text: formatCommandList(records),
+    details: { commands: records.map(commandDetails) },
+  };
+}
+
+function getTerminalOutput(params: Record<string, unknown>, state: BridgeState): ToolResult {
+  const history = terminalHistory(state);
+  const recent = history.recent(10);
+  if (recent.length === 0) return { text: NO_COMMANDS_HINT };
+
+  const id = readOptionalString(params.id);
+  const lines = Math.min(
+    Math.max(readOptionalNumber(params.lines) ?? 100, 1),
+    MAX_LINES_PER_COMMAND,
+  );
+  const target = id ? history.get(id) : (history.latestFailed() ?? recent.at(-1));
+  if (id && !target) {
+    return { text: `No recorded command with id ${id}.\n${formatCommandList(recent)}` };
+  }
+  const note =
+    !id && target && !history.latestFailed() ? "No failed command; showing the latest.\n" : "";
+  return {
+    text: `${formatCommandList(recent)}\n\n${note}${target ? formatCommandOutput(target, lines) : ""}`,
+    details: { commands: recent.map(commandDetails), shown: target?.id },
+  };
+}
+
+function commandDetails(record: CommandRecord) {
+  return {
+    id: record.id,
+    terminal: record.terminalName,
+    command: record.commandLine,
+    cwd: record.cwd,
+    exitCode: record.exitCode,
+    running: record.endedAt === undefined,
+    fullscreen: record.output.fullscreen,
   };
 }

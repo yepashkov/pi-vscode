@@ -89,6 +89,19 @@
           "type": "boolean",
           "default": true,
           "description": "Before each prompt, add a hidden one-line summary of the active file, selection or cursor, and diagnostics (plus short selections and the last failed terminal command) to Pi's context."
+        },
+        "pi-vscode.terminalOutput.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Record recent commands and their output from VS Code shell terminals (in memory only) so Pi can read them with vscode_terminal_output."
+        },
+        "pi-vscode.terminalOutput.ignoreCommands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Commands whose output is never recorded, matched against the first word of the command line (e.g. \"ssh\", \"op\")."
         }
       }
     },

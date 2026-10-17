@@ -147,7 +147,8 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
   ```
   When a selection is ≤ 20 lines and ≤ 2 KB, include its text in a fenced block. Otherwise give only the range.
 - [x] Don't repeat it: skip the line when nothing changed since the last injected one.
-- [ ] Include the last failed terminal command when it's newer than the last injected line (Phase 7).
+- [x] Include the last failed terminal command when it's newer than the last injected line (Phase 7).
+      (Only when it is still the latest command in its terminal and ended in the last 30 minutes.)
 - [x] Keep it under ~60 tokens without selection text.
 - [x] Setting `pi-vscode.autoContext` (boolean, default `true`).
 
@@ -167,19 +168,19 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 
 ### Phase 7: Terminal output (VS Code side, new `src/bridge/terminal-output.ts`)
 
-- [ ] Subscribe to `window.onDidStartTerminalShellExecution`. Call `execution.read()` immediately and
+- [x] Subscribe to `window.onDidStartTerminalShellExecution`. Call `execution.read()` immediately and
       record: terminal name, command line, cwd, start time, output, and the exit code from the end event.
-- [ ] Skip terminals the extension created (Pi tabs). They have no shell integration anyway.
-- [ ] Strip ANSI escape sequences. Keep the last 200 lines per command, and keep 20 commands per terminal
+- [x] Skip terminals the extension created (Pi tabs). They have no shell integration anyway.
+- [x] Strip ANSI escape sequences. Keep the last 200 lines per command, and keep 20 commands per terminal
       in a ring buffer. In memory only, never on disk.
-- [ ] Detect full-screen programs: when the output contains an alternate-screen switch
+- [x] Detect full-screen programs: when the output contains an alternate-screen switch
       (`\x1b[?1049h`, `\x1b[?1047h`, `\x1b[?47h`), stop recording that command and mark it
       `fullscreen: output not recorded`. This covers `pi`, `vim`, `htop` and `less`.
-- [ ] Setting `pi-vscode.terminalOutput.ignoreCommands` (string array, default `[]`), matched against
+- [x] Setting `pi-vscode.terminalOutput.ignoreCommands` (string array, default `[]`), matched against
       the first word of the command.
-- [ ] Setting `pi-vscode.terminalOutput.enabled` (boolean, default `true`).
-- [ ] RPC methods `getTerminalCommands` and `getTerminalOutput`, used by `vscode_terminal_output` and Phase 5.
-- [ ] Unit tests: ANSI stripping, alternate-screen detection, ring buffer limits.
+- [x] Setting `pi-vscode.terminalOutput.enabled` (boolean, default `true`).
+- [x] RPC methods `getTerminalCommands` and `getTerminalOutput`, used by `vscode_terminal_output` and Phase 5.
+- [x] Unit tests: ANSI stripping, alternate-screen detection, ring buffer limits.
 - [ ] Check by hand in a fish terminal: a failing `uv run python -c "1/0"`, a successful command,
       `pi` (should be marked full-screen), and a long-running server (the ring buffer stays bounded).
 

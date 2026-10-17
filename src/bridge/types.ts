@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import * as vscode from "vscode";
+import type { TerminalRecorder } from "./terminal-output.ts";
 
 /** 0-based selection snapshot, kept as the "latest selection" while focus is in a terminal. */
 export interface BridgeSelection {
@@ -67,6 +68,7 @@ export interface BridgeState {
   /** Date.now() when the latest selection last changed. */
   selectionChangedAt: number | undefined;
   codeActions: Map<string, CachedCodeAction>;
+  terminals: TerminalRecorder | undefined;
   setLatestSelection(selection: BridgeSelection | undefined): void;
   cacheCodeAction(action: vscode.CodeAction | vscode.Command, filePath: string): string;
   reportTerminalSession(terminalId: string, sessionFile: string): void;

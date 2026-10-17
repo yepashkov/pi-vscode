@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import { handleRpc } from "./handlers.ts";
 import { captureSelection } from "./serialize.ts";
 import { createBridgeState } from "./state.ts";
+import { createTerminalRecorder } from "./terminal-output.ts";
 import type { BridgeContext, RpcRequest } from "./types.ts";
 import { toErrorMessage } from "./utils.ts";
 
@@ -17,6 +18,7 @@ export async function createBridge(
     captureSelection(vscode.window.activeTextEditor),
     onTerminalSession,
   );
+  state.terminals = createTerminalRecorder(context);
   const token = randomUUID();
 
   context.subscriptions.push(

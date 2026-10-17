@@ -19,7 +19,12 @@ export default function (pi) {
   // Tools declared to the model. Resuming a session restores the tool set saved in its transcript,
   // which may predate these tools (e.g. a session started in a plain terminal), so they are added
   // back explicitly on session start, tree navigation, and before each run.
-  const DIRECT_TOOLS = ["vscode_context", "vscode_diagnostics", "vscode_reveal"];
+  const DIRECT_TOOLS = [
+    "vscode_context",
+    "vscode_diagnostics",
+    "vscode_reveal",
+    "vscode_terminal_output",
+  ];
 
   // Automatic context: the last injected editor key and failed terminal command id.
   let lastContextKey;
@@ -265,24 +270,22 @@ export default function (pi) {
   // Tools
   // -------------------------------------------------------------------------
 
+  // Lines and columns are 1-based everywhere (stated in the system prompt and namespace).
   const point = {
     type: "object",
-    properties: {
-      line: { type: "number", description: "1-based line" },
-      character: { type: "number", description: "1-based column" },
-    },
+    properties: { line: { type: "number" }, character: { type: "number" } },
     required: ["line"],
     additionalProperties: false,
   };
   const range = {
     type: "object",
-    description:
-      "1-based. Missing start column = 1, missing end column = end of line, missing end = start line.",
+    description: "1-based; end defaults to the end of the start line",
     properties: { start: point, end: point },
     required: ["start"],
     additionalProperties: false,
   };
   const file = { type: "string", description: "Workspace-relative or absolute path" };
+  const line = { type: "number", description: "1-based" };
 
   const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 
@@ -357,6 +360,25 @@ export default function (pi) {
       rpcMethod: "reveal",
     }),
     rpcTool({
+      name: "vscode_terminal_output",
+      label: "VS Code Terminal Output",
+      description:
+        "Recent commands from the user's VS Code shell terminals (exit codes), plus the output of one: by id, else the last failed command, else the latest.",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Command id, e.g. c3" },
+          lines: {
+            type: "number",
+            description: "Output lines from the end (default 100, max 200)",
+          },
+        },
+        additionalProperties: false,
+      },
+      annotations: READ_ONLY,
+      rpcMethod: "getTerminalOutput",
+    }),
+    rpcTool({
       name: "vscode_lsp",
       label: "VS Code LSP",
       description:
@@ -378,8 +400,8 @@ export default function (pi) {
             ],
           },
           file,
-          line: { type: "number", description: "1-based line" },
-          character: { type: "number", description: "1-based column" },
+          line,
+          character: line,
           query: { type: "string", description: "For workspace_symbols" },
         },
         required: ["op"],

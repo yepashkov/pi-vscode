@@ -22,6 +22,7 @@ export function createBridgeState(
     latestSelection: initialSelection,
     selectionChangedAt: initialSelection ? Date.now() : undefined,
     codeActions: new Map(),
+    terminals: undefined,
     setLatestSelection(selection) {
       if (!selection) return;
       if (!sameSelection(this.latestSelection, selection)) this.selectionChangedAt = Date.now();
