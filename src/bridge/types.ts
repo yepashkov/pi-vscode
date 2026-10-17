@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import * as vscode from "vscode";
+import type { RevealHighlighter } from "./reveal.ts";
 import type { TerminalRecorder } from "./terminal-output.ts";
 
 /** 0-based selection snapshot, kept as the "latest selection" while focus is in a terminal. */
@@ -69,6 +70,7 @@ export interface BridgeState {
   selectionChangedAt: number | undefined;
   codeActions: Map<string, CachedCodeAction>;
   terminals: TerminalRecorder | undefined;
+  highlighter: RevealHighlighter | undefined;
   setLatestSelection(selection: BridgeSelection | undefined): void;
   cacheCodeAction(action: vscode.CodeAction | vscode.Command, filePath: string): string;
   reportTerminalSession(terminalId: string, sessionFile: string): void;

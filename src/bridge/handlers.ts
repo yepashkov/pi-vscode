@@ -81,7 +81,7 @@ export async function handleRpc(
     case "getDiagnostics":
       return getDiagnostics(params, state, cwd);
     case "reveal":
-      return reveal(params, cwd);
+      return reveal(params, state, cwd);
     case "lsp":
       return lsp(params, state, cwd);
     case "codeActions":
@@ -477,6 +477,7 @@ function findRevealColumn(uri: vscode.Uri): vscode.ViewColumn {
 
 async function reveal(
   params: Record<string, unknown>,
+  state: BridgeState,
   cwd: string | undefined,
 ): Promise<ToolResult> {
   const uri = getFileUri(readRequiredString(params.file, "file"), cwd);
@@ -497,6 +498,7 @@ async function reveal(
     editor.selection = new vscode.Selection(first.range.start, first.range.end);
     editor.revealRange(first.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
   }
+  state.highlighter?.highlight(editor, ranges);
 
   const path = displayPath(uri, getFolderInfos());
   const rangeText = ranges.map((entry) => formatRange(oneBasedRange(entry.range))).join(", ");

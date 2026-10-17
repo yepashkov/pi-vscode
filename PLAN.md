@@ -186,10 +186,10 @@ Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_no
 
 ### Phase 8: Reveal highlighting
 
-- [ ] One `TextEditorDecorationType` with a theme-aware background (`editor.findMatchHighlightBackground`)
+- [x] One `TextEditorDecorationType` with a theme-aware background (`editor.findMatchHighlightBackground`)
       and an optional `after` text for `label`.
-- [ ] Clear it on the next reveal, when the document is edited, or after 60 s.
-- [ ] Scroll the first range into the middle of the view (`TextEditorRevealType.InCenterIfOutsideViewport`).
+- [x] Clear it on the next reveal, when the document is edited, or after 60 s.
+- [x] Scroll the first range into the middle of the view (`TextEditorRevealType.InCenterIfOutsideViewport`).
 
 ### Phase 9: Package, install, verify
 

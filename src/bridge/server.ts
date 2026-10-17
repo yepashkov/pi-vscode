@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import * as vscode from "vscode";
 import { handleRpc } from "./handlers.ts";
 import { captureSelection } from "./serialize.ts";
+import { createRevealHighlighter } from "./reveal.ts";
 import { createBridgeState } from "./state.ts";
 import { createTerminalRecorder } from "./terminal-output.ts";
 import type { BridgeContext, RpcRequest } from "./types.ts";
@@ -19,6 +20,7 @@ export async function createBridge(
     onTerminalSession,
   );
   state.terminals = createTerminalRecorder(context);
+  state.highlighter = createRevealHighlighter(context);
   const token = randomUUID();
 
   context.subscriptions.push(
