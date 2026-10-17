@@ -89,12 +89,12 @@ Each phase ends with `pnpm fmt && pnpm typecheck && pnpm build` and a commit.
 
 ### Phase 2: Launch behavior
 
-- [ ] Start Pi in the **active file's workspace folder**. Fall back to the first folder, then to no cwd.
+- [x] Start Pi in the **active file's workspace folder**. Fall back to the first folder, then to no cwd.
       The idea comes from `0xff26b9a8`.
-- [ ] New setting `pi-vscode.lockEditorGroup` (boolean, default `false`). Lock the editor group only
+- [x] New setting `pi-vscode.lockEditorGroup` (boolean, default `false`). Lock the editor group only
       when it's `true`.
-- [ ] Keep session restore (`src/sessions.ts`) as it is.
-- [ ] Rewrite `BRIDGE_BOOTSTRAP_LINES` (`src/constants.ts`) for the new tool set. Keep it short: what
+- [x] Keep session restore (`src/sessions.ts`) as it is.
+- [x] Rewrite `BRIDGE_BOOTSTRAP_LINES` (`src/constants.ts`) for the new tool set. Keep it short: what
       the automatic context line means, when to use each direct tool, and that LSP operations are
       available through `codemode` under the `vscode` namespace.
 

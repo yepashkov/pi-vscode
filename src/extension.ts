@@ -4,7 +4,7 @@ import { createBridge } from "./bridge/server.ts";
 import { TERMINAL_TITLE } from "./constants.ts";
 import { createPiEnvironment, createPiShellArgs, findPiBinary } from "./pi.ts";
 import { createSessionTracker } from "./sessions.ts";
-import { createNewTerminal } from "./terminal.ts";
+import { createNewTerminal, resolveLaunchCwd } from "./terminal.ts";
 
 let extensionUri: vscode.Uri;
 let bridgeConfig: { url: string; token: string } | undefined;
@@ -67,7 +67,7 @@ export async function activate(context: vscode.ExtensionContext) {
           name: TERMINAL_TITLE,
           shellPath: findPiBinary(),
           shellArgs: createPiShellArgs(extensionUri),
-          cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+          cwd: resolveLaunchCwd(),
           env: { ...baseEnv, PI_VSCODE_TERMINAL_ID: terminalId },
           iconPath: logoIcon,
         });

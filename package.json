@@ -79,6 +79,11 @@
           "type": "string",
           "default": "",
           "description": "Absolute path to the pi binary. Leave empty for auto-detection."
+        },
+        "pi-vscode.lockEditorGroup": {
+          "type": "boolean",
+          "default": false,
+          "description": "Lock the editor group after opening a Pi terminal in it."
         }
       }
     },

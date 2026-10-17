@@ -66,6 +66,9 @@ See [.agents/docs/icons.md](.agents/docs/icons.md)
 ## Notes
 
 - One pi terminal profile per window; new launches reuse the same title and colocate beside the editor
+- New Pi terminals start in the workspace folder of the active (or first visible) file editor, falling back to the first workspace folder; restored sessions start in the `cwd` from their session file header
+- `pi-vscode.lockEditorGroup` (default `false`) controls whether the editor group is locked after opening Pi
+- `BRIDGE_BOOTSTRAP_LINES` (`src/constants.ts`) is appended to Pi's system prompt and describes the automatic context line, the direct tools and the codemode-only `vscode` namespace
 - Terminal cleaned up on close, recreated on next command
 - CJS wrapper pattern allows `"type": "module"` while satisfying VS Code's `require()` loading
 - Pi binary auto-detected from common paths (`~/.bun/bin/pi`, `~/.local/bin/pi`, etc.) or configurable via `pi-vscode.path` setting

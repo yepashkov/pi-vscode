@@ -1,3 +1,4 @@
+import { closeSync, existsSync, openSync, readSync } from "node:fs";
 import * as vscode from "vscode";
 import { TERMINAL_TITLE } from "./constants.ts";
 import { createPiEnvironment, createPiShellArgs, ensurePiBinary } from "./pi.ts";
@@ -12,7 +13,7 @@ export async function createNewTerminal(options: {
   const piPath = await ensurePiBinary();
   if (!piPath) return undefined;
 
-  const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const cwd = (options.sessionFile && readSessionCwd(options.sessionFile)) || resolveLaunchCwd();
   const viewColumn = findPiColumn() ?? findUnusedColumn() ?? vscode.ViewColumn.Beside;
   const extraArgs = options.sessionFile
     ? ["--session", options.sessionFile, ...(options.extraArgs ?? [])]
@@ -38,8 +39,42 @@ export async function createNewTerminal(options: {
     },
   });
 
-  void vscode.commands.executeCommand("workbench.action.lockEditorGroup");
+  if (vscode.workspace.getConfiguration("pi-vscode").get<boolean>("lockEditorGroup", false)) {
+    void vscode.commands.executeCommand("workbench.action.lockEditorGroup");
+  }
   return terminal;
+}
+
+/**
+ * Working directory for a new Pi terminal: the workspace folder of the active (or first visible)
+ * file editor, then the first workspace folder, then none.
+ */
+export function resolveLaunchCwd(): string | undefined {
+  const editor =
+    vscode.window.activeTextEditor ??
+    vscode.window.visibleTextEditors.find((entry) => entry.document.uri.scheme === "file");
+  const folder = editor ? vscode.workspace.getWorkspaceFolder(editor.document.uri) : undefined;
+  return (folder ?? vscode.workspace.workspaceFolders?.[0])?.uri.fsPath;
+}
+
+/** The `cwd` recorded in a Pi session file header, if it still exists. */
+function readSessionCwd(sessionFile: string): string | undefined {
+  try {
+    const buffer = Buffer.alloc(16 * 1024);
+    const fd = openSync(sessionFile, "r");
+    let bytes = 0;
+    try {
+      bytes = readSync(fd, buffer, 0, buffer.length, 0);
+    } finally {
+      closeSync(fd);
+    }
+    const firstLine = buffer.toString("utf8", 0, bytes).split("\n", 1)[0] ?? "";
+    const header = JSON.parse(firstLine) as { type?: string; cwd?: unknown };
+    if (header.type !== "session" || typeof header.cwd !== "string") return undefined;
+    return existsSync(header.cwd) ? header.cwd : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function findPiColumn(): vscode.ViewColumn | undefined {
