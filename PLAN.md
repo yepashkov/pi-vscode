@@ -100,15 +100,15 @@ Each phase ends with `pnpm fmt && pnpm typecheck && pnpm build` and a commit.
 
 ### Phase 3: Compact output (VS Code side, `src/bridge/serialize.ts` and `handlers.ts`)
 
-- [ ] Paths relative to the workspace folder that contains them, written as `folder/rel/path` when there are
+- [x] Paths relative to the workspace folder that contains them, written as `folder/rel/path` when there are
       several workspace folders. Absolute paths only for files outside the workspace.
-- [ ] No `fileUri` and no raw `code.target` objects. Severity as a word (`error`, `warning`, `info`, `hint`).
-- [ ] Group results by file. Each item is one line: `L12:5 error message (source code)`.
+- [x] No `fileUri` and no raw `code.target` objects. Severity as a word (`error`, `warning`, `info`, `hint`).
+- [x] Group results by file. Each item is one line: `L12:5 error message (source code)`.
       Use 1-based lines and columns in all output.
-- [ ] Default limits: diagnostics 100, references 75, workspace symbols 200, hover text 4 KB.
+- [x] Default limits: diagnostics 100, references 75, workspace symbols 200, hover text 4 KB.
       Report when results are cut off ("+N more").
-- [ ] Return plain text from the bridge tools. Keep JSON in `details` for rendering.
-- [ ] Unit tests (vitest) for the serializers: path relativization, grouping, truncation messages.
+- [x] Return plain text from the bridge tools. Keep JSON in `details` for rendering.
+- [x] Unit tests (vitest) for the serializers: path relativization, grouping, truncation messages.
 
 ### Phase 4: New tool set (`bridge/pi-vscode-bridge.js`)
 
@@ -132,11 +132,11 @@ Codemode-only tools (`exposure: "codemode"`, `namespace: { name: "vscode", ... }
 Removed: `save_document`, `apply_workspace_edit`, `get_notifications`, `clear_notifications`,
 `show_notification`. Pi's own `edit`/`write` handle edits.
 
-- [ ] Add `annotations` (`readOnlyHint`, `destructiveHint`) to every tool. Code actions with `apply`
+- [x] Add `annotations` (`readOnlyHint`, `destructiveHint`) to every tool. Code actions with `apply`
       and format are not read-only.
-- [ ] Keep the `getStatus` and `reportTerminalSession` RPC methods (footer and session restore).
-- [ ] Remove handler code that no tool uses any more.
-- [ ] Check: `codemode` can call `tools.vscode_lsp(...)`. `tool_search` doesn't need to find it.
+- [x] Keep the `getStatus` and `reportTerminalSession` RPC methods (footer and session restore).
+- [x] Remove handler code that no tool uses any more.
+- [x] Check: `codemode` can call `tools.vscode_lsp(...)`. `tool_search` doesn't need to find it.
 
 ### Phase 5: Automatic context
 

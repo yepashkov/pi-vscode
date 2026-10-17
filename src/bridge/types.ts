@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
 import * as vscode from "vscode";
 
+/** 0-based selection snapshot, kept as the "latest selection" while focus is in a terminal. */
 export interface BridgeSelection {
   text: string;
   isEmpty: boolean;
@@ -38,19 +39,6 @@ export interface BridgeEditorInfo {
   isActive: boolean;
 }
 
-export interface BridgeNotification {
-  id: string;
-  type:
-    | "selection_changed"
-    | "diagnostics_changed"
-    | "active_editor_changed"
-    | "visible_editors_changed"
-    | "document_dirty_changed"
-    | "document_saved";
-  timestamp: number;
-  data: unknown;
-}
-
 export interface CachedCodeAction {
   action: vscode.CodeAction | vscode.Command;
   filePath: string;
@@ -68,11 +56,18 @@ export interface RpcRequest {
   params?: Record<string, unknown>;
 }
 
+/** Result of a tool-facing RPC method: compact text for the model plus structured details. */
+export interface ToolResult {
+  text: string;
+  details?: unknown;
+}
+
 export interface BridgeState {
   latestSelection: BridgeSelection | undefined;
-  notifications: BridgeNotification[];
+  /** Date.now() when the latest selection last changed. */
+  selectionChangedAt: number | undefined;
   codeActions: Map<string, CachedCodeAction>;
-  enqueue(type: BridgeNotification["type"], data: unknown): void;
+  setLatestSelection(selection: BridgeSelection | undefined): void;
   cacheCodeAction(action: vscode.CodeAction | vscode.Command, filePath: string): string;
   reportTerminalSession(terminalId: string, sessionFile: string): void;
 }

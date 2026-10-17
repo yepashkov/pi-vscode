@@ -1,25 +1,34 @@
-import { randomUUID } from "node:crypto";
-import type { BridgeState } from "./types.ts";
+import type { BridgeSelection, BridgeState } from "./types.ts";
 
-const MAX_NOTIFICATIONS = 100;
 const MAX_CODE_ACTIONS = 100;
+
+function sameSelection(a: BridgeSelection | undefined, b: BridgeSelection | undefined): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.fileUri === b.fileUri &&
+    a.start.line === b.start.line &&
+    a.start.character === b.start.character &&
+    a.end.line === b.end.line &&
+    a.end.character === b.end.character
+  );
+}
 
 export function createBridgeState(
   initialSelection: BridgeState["latestSelection"],
   onTerminalSession?: (terminalId: string, sessionFile: string) => void,
 ): BridgeState {
+  let nextCodeActionId = 1;
   return {
     latestSelection: initialSelection,
-    notifications: [],
+    selectionChangedAt: initialSelection ? Date.now() : undefined,
     codeActions: new Map(),
-    enqueue(type, data) {
-      this.notifications.push({ id: randomUUID(), type, data, timestamp: Date.now() });
-      if (this.notifications.length > MAX_NOTIFICATIONS) {
-        this.notifications.splice(0, this.notifications.length - MAX_NOTIFICATIONS);
-      }
+    setLatestSelection(selection) {
+      if (!selection) return;
+      if (!sameSelection(this.latestSelection, selection)) this.selectionChangedAt = Date.now();
+      this.latestSelection = selection;
     },
     cacheCodeAction(action, filePath) {
-      const id = randomUUID();
+      const id = `a${nextCodeActionId++}`;
       this.codeActions.set(id, { action, filePath });
       while (this.codeActions.size > MAX_CODE_ACTIONS) {
         const oldest = this.codeActions.keys().next().value;
