@@ -6,8 +6,8 @@
 > [PLAN.md](PLAN.md); all phases are done and verified with the installed `.vsix`. Upstream is the `upstream` git remote.
 >
 > Identity: publisher `ypashkov`, display name `Pi (ypashkov)`, version `0.1.0`. Command, setting and env
-> var names stay `pi-vscode.*` / `PI_VSCODE_*`, so `pi0.pi-vscode` must be uninstalled first. Hosted in the
-> private repo `yepashkov/pi-vscode` (`origin`; not a GitHub fork, since forks can't be private).
+> var names stay `pi-vscode.*` / `PI_VSCODE_*`, so `pi0.pi-vscode` must be uninstalled first. Hosted in
+> `yepashkov/pi-vscode` (`origin`; a separate repository, not a GitHub fork).
 > Distributed as a `.vsix`: pushing a `v*` tag that matches `package.json` makes CI attach it to a
 > GitHub Release. No Marketplace publishing.
 

@@ -24,7 +24,7 @@ has no configuration UI, package manager, upgrade command or Chat panel.
 Uninstall the upstream extension first. It uses the same command ids:
 `code --uninstall-extension pi0.pi-vscode`.
 
-From the latest GitHub Release (any OS, needs the `gh` CLI logged in to this private repo):
+From the latest GitHub Release (any OS, needs the `gh` CLI):
 
 ```bash
 gh release download -R yepashkov/pi-vscode -p '*.vsix' --clobber
