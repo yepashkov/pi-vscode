@@ -39,12 +39,12 @@ Out of scope: Pi configuration UI, package management, Pi upgrades, Chat panel /
 - `src/extension.ts` — Activation: bridge, session tracker, status bar, `pi-vscode.open`,
   `pi-vscode.openInNewWindow`, terminal profile
 - `src/pi.ts` — Pi binary resolution, install prompt (pi.dev installer or npm
-  `@earendil-works/pi-coding-agent`), launch args (`--extension`, `--append-system-prompt`), bridge env
+  `@earendil-works/pi-coding-agent`), launch args (`--extension`), bridge env
 - `src/_resolve.ts` — Pure Pi binary lookup (custom path, workspace `node_modules/.bin`, global dirs, `PATH`)
 - `src/terminal.ts` — Terminal creation and placement, launch cwd (active file's workspace folder,
   else first folder), session-file header `cwd` for restores, optional editor-group lock
 - `src/sessions.ts` — Per-terminal Pi session tracking and restore on activation (workspaceState)
-- `src/constants.ts` — Terminal title, bridge path, `BRIDGE_BOOTSTRAP_LINES` (system prompt addition)
+- `src/constants.ts` — Terminal title, bridge path
 - `src/bridge/server.ts` — HTTP server, auth, selection tracking, creates terminal recorder and
   reveal highlighter
 - `src/bridge/handlers.ts` — RPC methods (see below)
@@ -102,6 +102,9 @@ Out of scope: Pi configuration UI, package management, Pi upgrades, Chat panel /
   ≤ 20 lines and ≤ 2 KB are included as a fenced block. The last failed terminal command is added once
   if it is still the latest command in its terminal and ended in the last 30 minutes. Disabled with
   `pi-vscode.autoContext`
+- **System prompt**: the bridge sets its instructions as the `vscode` prompt section
+  (`systemPromptOptions.sections.vscode`) in `before_agent_start`. Do not pass `--append-system-prompt`:
+  with that flag Pi skips `APPEND_SYSTEM.md`, so the user's global instructions are lost
 - **Resume fix**: Pi restores the transcript's tool set on resume. The bridge re-adds `DIRECT_TOOLS` on
   `session_start`, `session_tree` and `before_agent_start`
 - **Terminal output**: 20 commands per terminal, 10 terminals, last 200 lines per command, lines capped

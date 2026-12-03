@@ -1,7 +1,7 @@
 import { accessSync, constants } from "node:fs";
 import { join } from "node:path";
 import * as vscode from "vscode";
-import { BRIDGE_BOOTSTRAP_LINES, BRIDGE_EXTENSION_PATH } from "./constants.ts";
+import { BRIDGE_EXTENSION_PATH } from "./constants.ts";
 import { resolvePiBinary } from "./_resolve.ts";
 
 const PI_PACKAGE = "@earendil-works/pi-coding-agent";
@@ -59,9 +59,6 @@ export function createPiShellArgs(
   options: { extraArgs?: string[] } = {},
 ): string[] {
   const args: string[] = ["--extension", join(extensionUri.fsPath, BRIDGE_EXTENSION_PATH)];
-  if (BRIDGE_BOOTSTRAP_LINES.length > 0) {
-    args.push("--append-system-prompt", BRIDGE_BOOTSTRAP_LINES.join("\n\n"));
-  }
   if (options.extraArgs?.length) args.push(...options.extraArgs);
   return args;
 }
